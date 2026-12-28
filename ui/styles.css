@@ -1,0 +1,23 @@
+/* ui/styles.css —— 只剩三行 @import。
+ *
+ * 原来是 4189 行单文件，现在按区域拆进 ui/styles/：
+ *   styles/shell.css    1–1635  外壳：基础变量 / 悬浮球 / 文件树 / 电脑端侧栏 / 手机端展开
+ *   styles/panel.css    1636–2740  面板：文件预览 / hljs 主题 / Markdown 皮肤 / 浅色模式 / 候选条 / 推荐 agent / 下拉 / 参阅表
+ *   styles/misc.css     2741–4189  其余：按钮 / 图标 / 焦点环 / 布局 / 警示条 / 滑块 / 附件 / 引用胶囊 / 会话管理器 / 拖拽 / 跳转 / 触摸 / 关于 / 脚本 / 窄屏
+ *
+ *   styles/system.css  设计系统层：字阶 / 行高 / 表面层次 / 三块面的排版配方（2026-11-29 新增）
+ * 顺序 = 原来的行顺序，一个都不能换：CSS 同优先级靠"后来者覆盖"。
+ * system.css 必须**最后**：它是对既有几何与配色的修订，不是并行实现。
+ * manifest.json 里仍然只登记 ui/styles.css 这一个文件，加载方式没变。
+ */
+@import url('./styles/shell.css');
+@import url('./styles/panel.css');
+@import url('./styles/misc.css');
+@import url('./styles/system.css');
+@import url('./styles/settings.css');
+@import url('./styles/onboarding.css');
+@import url('./styles/reminder.css');
+@import url('./styles/code-copy.css');
+@import url('./styles/toolbar.css');
+@import url('./styles/dark-blur.css');
+@import url('./styles/touch-feedback.css');

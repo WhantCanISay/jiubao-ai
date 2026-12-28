@@ -1,0 +1,84 @@
+/* 桌面侧栏顶栏右侧工具栏（只作用于 ≥769px 的侧栏直接按钮组；手机 .ofai-mob-bar 完全不动）。
+ * 参考常见桌面工具条的克制做法（VS Code action bar / Material 状态层 / Apple 分组工具栏）：
+ *   静息：无边框、无实底，只留图标；悬停：淡填充 + 提亮图标；按下：再深一档；开关开启：柔和强调底。
+ * 统一 28×28 等方点击区、零内边距、4px 组间距；图标 14px 居中。既不改各按钮动作，也不动弹窗/文件面板里的 .ofai-header-btn。 */
+@media (min-width: 769px) {
+    #ofai-sidebar > .ofai-header > .ofai-header-btns {
+        gap: 4px;
+        align-items: center;
+    }
+    #ofai-sidebar > .ofai-header > .ofai-header-btns > .ofai-header-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex: 0 0 28px;
+        box-sizing: border-box;
+        width: 28px;
+        min-width: 28px;
+        height: 28px;
+        min-height: 28px;
+        margin: 0;
+        padding: 0;
+        gap: 0;
+        border: 0;
+        border-radius: 8px;
+        background: transparent;
+        box-shadow: none;
+        color: var(--ofai-fg-muted);
+        font-family: inherit;
+        font-size: 12px;
+        font-weight: 400;
+        line-height: 1;
+        opacity: 1;
+        cursor: pointer;
+        -webkit-tap-highlight-color: transparent;
+        transition: background-color 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
+    }
+    #ofai-sidebar > .ofai-header > .ofai-header-btns > .ofai-header-btn > svg {
+        display: block;
+        flex: 0 0 auto;
+    }
+    #ofai-sidebar > .ofai-header > .ofai-header-btns > .ofai-header-btn:active {
+        background: var(--ofai-bg-active);
+        color: var(--ofai-fg);
+    }
+    #ofai-sidebar > .ofai-header > .ofai-header-btns > .ofai-header-btn:focus-visible {
+        outline: none;
+        box-shadow: var(--ofai-ring);
+    }
+    /* 文件面板开着时是开关的“开”：保留酒保既有淡强调底语义，但去掉旧绿描边与加粗。 */
+    #ofai-sidebar > .ofai-header > .ofai-header-btns > .ofai-header-btn.ofai-switch-on,
+    body.ofai-light #ofai-sidebar > .ofai-header > .ofai-header-btns > .ofai-header-btn.ofai-switch-on {
+        border: 0;
+        background: var(--ofai-accent-soft);
+        color: var(--ofai-accent);
+        font-weight: 400;
+    }
+}
+@media (min-width: 769px) and (hover: hover) and (pointer: fine) {
+    #ofai-sidebar > .ofai-header > .ofai-header-btns > .ofai-header-btn:hover:not(.ofai-switch-on) {
+        background: var(--ofai-bg-hover);
+        color: var(--ofai-fg);
+    }
+    /* 按下时要比悬停再实一层；不写在这里会被上面的 :hover:not(...) 更高权重盖回悬停色。 */
+    #ofai-sidebar > .ofai-header > .ofai-header-btns > .ofai-header-btn:hover:not(.ofai-switch-on):active {
+        background: var(--ofai-bg-active);
+        color: var(--ofai-fg);
+    }
+    #ofai-sidebar > .ofai-header > .ofai-header-btns > .ofai-header-btn.ofai-switch-on:hover {
+        background: var(--ofai-accent-soft);
+        color: var(--ofai-accent-hover, var(--ofai-accent));
+    }
+    /* 没有最小化窗口时整颗撤出工具栏，不留空位也不显示空态 tooltip。
+       必须在这里用 ID 权重压过后面的 inline-flex：system.css 先加载，toolbar.css 后加载。 */
+    #ofai-sidebar > .ofai-header > .ofai-header-btns > .ofai-window-tray-btn[hidden] {
+        display: none !important;
+    }
+    /* 有窗口时图标提亮，由 ::after 显示数量。 */
+    #ofai-sidebar > .ofai-header > .ofai-header-btns > .ofai-window-tray-btn.ofai-has-windows {
+        color: var(--ofai-fg);
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    #ofai-sidebar > .ofai-header > .ofai-header-btns > .ofai-header-btn { transition: none; }
+}

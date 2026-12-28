@@ -1,0 +1,1361 @@
+/* 面板：文件预览 / hljs 主题 / Markdown 皮肤 / 浅色模式 / 候选条 / 推荐 agent / 下拉 / 参阅表
+ *
+ * 从 ui/styles.css 第 1636–2740 行整段搬出来的（顺序不能动：CSS 靠顺序层叠）。
+ */
+
+/* ── 文件预览（复用 .ofai-agent-overlay 那套壳）──────────────────────────
+   壳本身就是 .ofai-agent-overlay / -panel / -head / -conv，这里只加内容区的样式。
+   预览内容区不用 .ofai-conv 的 flex 居中（那是聊天流的排版），而是左对齐、可横向滚动。
+
+   ⚠️ 这一段里几乎每条规则都带 #ofai-file-overlay 作用域，这不是洁癖：
+   酒馆自己的样式表会命中**裸元素**（pre / code / table / blockquote / a / 滚动条…），
+   而预览是挂在酒馆页面里的，那些规则会直接漏进来。真机上用户看到的
+   "右侧露白""左边一条灰竖带""行号旁边一条暗带""标题大得离谱"全是漏进来的东西。
+   挡法有两层（见下面 ⑥ 那段）：① 作用域 + id 把特异性抬到酒馆那批元素选择器之上；
+   ② 把会被插手的属性在中性层里显式写死，只在这一段里按需用 !important。
+   预览内部的一切视觉都必须由这里决定，不能"忘了写所以走酒馆的"。 */
+/* ⚠️ 这里**故意不写** flex / overflow-y：剩余高度与滚动由实例外层 `.ofai-tab-pane` 承担，
+   内边距挪到下面 `.ofai-tab-pane > .ofai-file-preview-body` 上（带 `>` 作用域）。
+   写在裸选择器上的话，**共用容器**（`#ofai-file-common-conv`）也会吃到这份内边距，
+   于是"内容区 top"会比"标签栏 bottom"低一截 —— 测试台 ㉔A8b 那条几何判据当场就红。 */
+.ofai-file-preview-body {
+    font-size: var(--ofai-text-sm);
+}
+/* 文件实例的内容区：它才是那一份文件的排版盒子（外层 pane 只负责"占满剩余高度 + 滚动"）。 */
+.ofai-tab-pane > .ofai-file-preview-body {
+    flex: 1; min-height: 0; min-width: 0;
+    display: flex; flex-direction: column; align-items: stretch; gap: 8px;
+    padding: 12px 14px 16px;
+}
+/* 非模态文件浮窗：外层已经只留 10px 空隙，正文盒也收紧一圈，少浪费可读面积。
+   只改留白/间距，不改 40em 行宽与字号——那是阅读舒适度，不是可删的边距。 */
+#ofai-file-overlay.ofai-agent-overlay-modeless .ofai-tab-pane > .ofai-file-preview-body {
+    padding: 8px 10px 10px;
+    gap: 4px;
+}
+/* 预览用自己的一套色，不跟酒馆的主题变量走（酒馆的 --SmartTheme* 一会儿一变，
+   而且它在浅色下的"引用块底色"就是我们看到的那条灰带的来源之一）。 */
+#ofai-file-overlay {
+    --ofai-fpv-surface: #151515;      /* 正文纸张（代码区和 md 文档共用，观感统一）*/
+    --ofai-fpv-gutter-bg: #1c1c1c;    /* 行号栏底 */
+    --ofai-fpv-border: #2c2c2c;
+    --ofai-fpv-fg: #dcdcdc;
+    --ofai-fpv-muted: #8a8a8a;
+    --ofai-fpv-gutter-fg: #6a6a6a;
+    --ofai-fpv-accent: #6cb6ff;
+    --ofai-fpv-inline-bg: #262626;    /* 行内 `code` */
+    --ofai-fpv-block-bg: #202020;     /* 围栏代码块 / 引用块 */
+}
+body.ofai-light #ofai-file-overlay {
+    --ofai-fpv-surface: #ffffff;
+    --ofai-fpv-gutter-bg: #f4f4f4;
+    --ofai-fpv-border: #e2e2e2;
+    --ofai-fpv-fg: #1f1f1f;
+    --ofai-fpv-muted: #6b6b6b;
+    --ofai-fpv-gutter-fg: #9a9a9a;
+    --ofai-fpv-accent: #0b62c4;
+    --ofai-fpv-inline-bg: #f0f0f0;
+    --ofai-fpv-block-bg: #f6f6f6;
+}
+/* 「加载中…」：大文件在切行/渲染之前先说一声，别让人对着空白怀疑卡死了。
+   absolute + inset:0 的包含块是 .ofai-agent-overlay-panel（它是 position:relative），
+   所以这四个字正好落在窗口中央；pointer-events:none 保证加载期间还能点关闭。 */
+#ofai-file-overlay .ofai-fpv-loading {
+    position: absolute; inset: 0; z-index: 2;
+    display: flex; align-items: center; justify-content: center;
+    color: var(--ofai-fpv-muted); font-size: var(--ofai-text-md); letter-spacing: 0.05em;
+    pointer-events: none;
+}
+.ofai-fpv-note { color: var(--ofai-fg-muted); font-size: var(--ofai-text-xs); line-height: 1.6; }
+.ofai-fpv-note b { color: var(--ofai-fg); }
+/* ⑥ 预览内部的"免疫层"：把酒馆会命中的通用属性在中性层里**全部写死**。
+   注意它连 .ofai-fpv-md / .ofai-fpv-code **两个容器自己**也盖：酒馆那种
+   `#someId *` 形式的规则会命中容器（测试台里那条 `#ofai-file-overlay *` 就是这么咬上来的，
+   容器自己吃到 letter-spacing/uppercase/text-shadow）。容器自己的皮肤规则写在后面、
+   且带 !important（见下面），所以盖得住这一层。
+   特异性：这层是 (1,1,0)，皮肤层是 (1,1,1) / (1,2,0)，永远高一层，不依赖书写顺序。
+   为什么这一层要带 !important：important 声明会盖过任何普通声明（跟特异性无关），
+   而酒馆/主题有若干带 !important 的规则（滚动条、表格边框、引用块底色），
+   不带 !important 就是压不过。!important 只出现在这一段里，且只压在
+   "酒馆确实会插手的属性"上 —— 别的地方不要学。 */
+#ofai-file-overlay .ofai-fpv-md,
+#ofai-file-overlay .ofai-fpv-md *,
+#ofai-file-overlay .ofai-fpv-code,
+#ofai-file-overlay .ofai-fpv-code * {
+    box-sizing: border-box;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    outline: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+    float: none !important;
+    font-family: inherit !important;
+    font-size: inherit !important;
+    font-weight: inherit !important;
+    font-style: inherit !important;
+    line-height: inherit !important;
+    /* ⚠️ color 从这里挪到下面单独一条了：它原来连 hljs 的 token span 一起盖，
+       而 token 的颜色必须由抄来的主题说了算 —— 留在这里会把主题刚上的色压回同色。 */
+    text-align: left !important;
+    text-transform: none !important;
+    letter-spacing: normal !important;
+    word-spacing: normal !important;
+    white-space: normal !important;
+    list-style: none !important;
+    /* opacity：酒馆给自己那套写了 `small{opacity:.7}`、`hr{opacity:.2}`，
+       不写回来我们画的分割线会淡到看不见 */
+    opacity: 1 !important;
+}
+/* color: inherit 单独一条，**排除 hljs 的 token span**。
+   布局/背景/字体/字距照旧压死（酒馆确实会插手这些），但"颜色"交给主题。
+   特异性 (1,2,0)：比上面那条通配 (1,1,0) 高，也比测试台注入的 code{color:…!important} 高。 */
+#ofai-file-overlay .ofai-fpv-md,
+#ofai-file-overlay .ofai-fpv-md *,
+#ofai-file-overlay .ofai-fpv-code,
+#ofai-file-overlay .ofai-fpv-code *:not([class*="hljs-"]) {
+    color: inherit !important;
+}
+/* 选中：也归我们管（酒馆给 ::selection 上了它自己的主题色）。选中的是正文，
+   行号有 user-select:none 不会被带进来 —— 复制代码不会附赠一串行号。 */
+#ofai-file-overlay ::selection {
+    background: rgba(76, 175, 80, 0.35);
+    color: inherit;
+}
+/* 滚动条也自己管（酒馆给自己那套写过 !important：宽度、轨道底色、圆角）。
+   两块可滚区域各一套细滚动条：轨道透明（露出纸张底色）、滑块做成小胶囊。 */
+#ofai-file-overlay .ofai-fpv-scroll::-webkit-scrollbar,
+#ofai-file-overlay .ofai-fpv-md::-webkit-scrollbar,
+#ofai-file-overlay .ofai-fpv-img-scroll::-webkit-scrollbar {
+    width: 10px !important; height: 10px !important; background: transparent !important;
+}
+#ofai-file-overlay .ofai-fpv-scroll::-webkit-scrollbar-track,
+#ofai-file-overlay .ofai-fpv-md::-webkit-scrollbar-track,
+#ofai-file-overlay .ofai-fpv-img-scroll::-webkit-scrollbar-track {
+    background: transparent !important; box-shadow: none !important; border: 0 !important;
+}
+#ofai-file-overlay .ofai-fpv-scroll::-webkit-scrollbar-thumb,
+#ofai-file-overlay .ofai-fpv-md::-webkit-scrollbar-thumb,
+#ofai-file-overlay .ofai-fpv-img-scroll::-webkit-scrollbar-thumb {
+    background: #4a4a4a !important; background-clip: padding-box !important;
+    border: 2px solid transparent !important; border-radius: var(--ofai-radius-md) !important;
+    box-shadow: none !important; min-height: 28px !important;
+}
+/* 滚动条滑块 hover：同样只在真有鼠标的设备上生效。触屏上滑块没有"悬停"这个状态，
+   留着它反而会出现"手指划过之后滑块一直亮着"的残留。
+   注意 ::-webkit-scrollbar-thumb 是伪元素，无法用一个父级 hover 挡住，
+   所以直接不给触屏这套 hover —— 常态滑块（上面那条 #4a4a4a）不受影响。 */
+@media (hover: hover) and (pointer: fine) {
+    #ofai-file-overlay .ofai-fpv-scroll::-webkit-scrollbar-thumb:hover,
+    #ofai-file-overlay .ofai-fpv-md::-webkit-scrollbar-thumb:hover,
+    #ofai-file-overlay .ofai-fpv-img-scroll::-webkit-scrollbar-thumb:hover {
+        background: #666 !important; background-clip: padding-box !important;
+    }
+}
+#ofai-file-overlay .ofai-fpv-scroll::-webkit-scrollbar-corner,
+#ofai-file-overlay .ofai-fpv-md::-webkit-scrollbar-corner {
+    background: transparent !important;
+}
+#ofai-file-overlay .ofai-fpv-scroll,
+#ofai-file-overlay .ofai-fpv-md {
+    scrollbar-width: thin !important;
+    scrollbar-color: #4a4a4a transparent !important;
+}
+body.ofai-light #ofai-file-overlay .ofai-fpv-scroll::-webkit-scrollbar-thumb,
+body.ofai-light #ofai-file-overlay .ofai-fpv-md::-webkit-scrollbar-thumb {
+    background: #c2c2c2 !important; background-clip: padding-box !important;
+}
+body.ofai-light #ofai-file-overlay .ofai-fpv-scroll,
+body.ofai-light #ofai-file-overlay .ofai-fpv-md {
+    scrollbar-color: #c2c2c2 transparent !important;
+}
+/*
+ * 行号：**CSS 计数器**，不是官方那个 table 插件。
+ * 那个插件把每行塞进 table 单元格，后果是"选中复制会把行号一起复制走"、
+ * 而且长行一折行行号就对不上。这里让每行自己是一个块 + counter-increment，
+ * 行号是 ::before 生成的内容 —— 它不参与文本选择（user-select:none），折行也不会错位。
+ * 虚拟化之后 DOM 顺序不再等于行号顺序，所以每行的计数器起点由 JS 按绝对行号写进
+ * 该行的 counter-reset（见 ui/file-preview.js 的 paintRows）。
+ */
+#ofai-file-overlay .ofai-fpv-code {
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 0;
+    /* flex-basis:auto 是按**最长那一行**算的：手机上一条 140 字的注释就能把整个
+       代码盒子撑到 1300px 宽，直接冲出屏幕（用户截图里左边被切、右边也出去了）。
+       纵向 flex 容器里必须配 min-width:0，宽度才会服从父级、横向滚动留在内部。 */
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    /* 行高只在这里定一次，JS 读同一个值去算垫片高度（两边不会各写一个数） */
+    --ofai-fpv-row-h: 18px;
+    /* 行号栏的位数（JS 按总行数算出来覆盖它），详见下面 ::before 那条 */
+    --ofai-fpv-gutter-digits: 3;
+    /* 这三条必须带 !important：免疫层对容器自己也写了 inherit/normal，
+       而且那一层是 !important 的（普通声明压不过 important） */
+    font-family: var(--ofai-font-mono) !important;
+    font-size: var(--ofai-text-sm) !important;
+    line-height: var(--ofai-fpv-row-h) !important;
+}
+/* ③ 横向滚动"文字动、背景不动"：底色画在**滚动容器自己**身上。
+   overflow:auto 的盒子背景只铺它自己的 padding box、不随内容滚，
+   所以往右滚多少都不会露出没上色的空档。以前底色是酒馆给 pre 的，
+   只铺 pre 的盒子宽度，长行一横向溢出右边就露白 —— 就是用户截图里那块。
+   里面的 pre 再给 width:max-content（至少和内容一样宽），双保险。 */
+#ofai-file-overlay .ofai-fpv-code .ofai-fpv-scroll {
+    flex: 1 1 auto; min-height: 0;
+    min-width: 0;   /* 同上：少了这条，长行会把这个滚动盒子本身撑宽，而不是在内部滚 */
+    overflow: auto;
+    background: var(--ofai-fpv-surface) !important;
+    border: 1px solid var(--ofai-fpv-border) !important;
+    border-radius: var(--ofai-radius-lg) !important;
+    overscroll-behavior: contain;
+}
+/* width:max-content + min-width:100%：内容窄时铺满视口，内容宽时铺满最长行，
+   两头都不会让行/垫片的底只画一半。max-width:none 是防酒馆给 pre 限宽
+   （限宽会让长行"溢出盒子"，底又只画盒子宽，等于把 ③ 那个 bug 请回来）。 */
+#ofai-file-overlay .ofai-fpv-code .ofai-fpv-lines {
+    counter-reset: ofai-line;
+    width: max-content;
+    min-width: 100%;
+    max-width: none !important;
+    background: var(--ofai-fpv-surface) !important;
+    white-space: pre !important;
+}
+#ofai-file-overlay .ofai-fpv-code code {
+    display: block; background: transparent !important; padding: 0 !important; white-space: pre !important;
+}
+#ofai-file-overlay .ofai-fpv-code .ofai-fpv-rows,
+#ofai-file-overlay .ofai-fpv-code .ofai-fpv-pad { display: block; }
+#ofai-file-overlay .ofai-fpv-code .ofai-fpv-line {
+    display: block;
+    counter-increment: ofai-line;
+    height: var(--ofai-fpv-row-h) !important;
+    line-height: var(--ofai-fpv-row-h) !important;
+    white-space: pre !important;
+    color: var(--ofai-fpv-fg) !important;
+}
+#ofai-file-overlay .ofai-fpv-code .ofai-fpv-line::before {
+    content: counter(ofai-line);
+    display: inline-block;
+    /* ④ 行号栏宽度按"最大行号的位数"算，不再吃一个死的 3.2em：
+       2 位行号只要 2ch，几万行才需要 5ch。位数由 JS 写进 --ofai-fpv-gutter-digits。
+       这是 CodeMirror 的算法（右对齐数字 + 小 padding + min-width），
+       VS Code 另外用等宽数字（font-variant-numeric: tabular-nums），这里照抄；
+       右边那条 1px 分隔线也是两家的共同约定。 */
+    width: calc(var(--ofai-fpv-gutter-digits, 3) * 1ch + 0.5em);
+    margin-right: 0.6em;
+    text-align: right;
+    color: var(--ofai-fpv-gutter-fg);
+    font-variant-numeric: tabular-nums;
+    user-select: none;
+    -webkit-user-select: none;
+    border-right: 1px solid var(--ofai-fpv-border);
+    padding-right: 0.4em;
+    /* ④ 行号栏必须"钉"在视口左边：它跟着行元素一起横向滚的话，往右一滚行号就跑没了
+       （VS Code / CodeMirror 的行号栏都是固定的）。sticky 的包含块是这一行自己
+       （宽度 = 最长行），所以整段横向范围里它都贴得住左边；position 还让它的底色和
+       数字画在正文**之上** —— 否则横向滚过来的代码会盖在行号上。 */
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background: var(--ofai-fpv-gutter-bg);
+}
+/* 折行打开（标题栏那个开关）：长行折到下一屏幕行。行高不再相等，
+   垫片只能用"实测平均行高"估算，所以滚动条绝对位置是近似的 ——
+   取舍写在 ui/file-preview.js 的 createCodeView 注释里。 */
+#ofai-file-overlay .ofai-fpv-code.ofai-fpv-wrap .ofai-fpv-lines { width: auto; min-width: 0; }
+#ofai-file-overlay .ofai-fpv-wrap .ofai-fpv-line {
+    height: auto !important;
+    min-height: var(--ofai-fpv-row-h);
+    white-space: pre-wrap !important;
+    overflow-wrap: anywhere;
+    /* 折行时行号栏必须脱离行内流：它原本是流内 inline-block，
+       折出来的第二行不认它的宽度，直接从行盒最左边排起 ——
+       手机上看到的就是注释续行「上下文」跑到行号栏左边、压住了行号。
+       改成 absolute 钉在行首，正文用 padding-left 让出同宽，续行就对齐了。
+       折行模式下横向不滚动（.ofai-fpv-lines 是 width:auto），所以不需要 sticky。 */
+    position: relative;
+    /* !important 是必须的：上面 1698 那条免疫层对 .ofai-fpv-code * 写了
+       padding: 0 !important（用来挡住酒馆的 pre/code 内边距），不加就整条被压成 0，
+       正文从行盒最左边排起、被行号栏的底色盖住开头 —— 手机上看到 const 变成 t。 */
+    padding-left: calc(var(--ofai-fpv-gutter-digits, 3) * 1ch + 1.5em + 1px) !important;
+}
+#ofai-file-overlay .ofai-fpv-wrap .ofai-fpv-line::before {
+    position: absolute;
+    left: 0;
+    top: 0;
+}
+/* ── hljs 官方主题：**抄来的，不是自己写的配色** ─────────────────────────
+   来源：highlight.js 官方样式包（本地素材 vendor/hljspkg/styles/）
+     · 深色：github-dark.css（Theme: GitHub Dark / Author: github.com / Maintainer: @Hirse）
+     · 浅色：github.css     （Theme: GitHub，同一作者）
+   为什么抄：用户看到"高亮不显示"，根因就是这份样式表里**一条 .hljs-* 配色规则都没有** ——
+   hljs 算出了 <span class="hljs-keyword"> 却没人给它上色，画出来一片同色。
+   只做两处改动，**色值一个字没改**：
+     ① 作用域：每条选择器都加 #ofai-file-overlay .ofai-fpv-code 前缀（绝不泄漏到酒馆页面）；
+        浅色那套再加 body.ofai-light 前缀（和这份表里其它深/浅色规则用同一个开关）。
+     ② 给 color / background-color / font-weight / font-style 加 !important：
+        上面那层免疫层（.ofai-fpv-code * { color: inherit !important }）和本文件其它规则都带
+        !important，不加的话主题色会被压掉 —— 这是原来"有 span 却没颜色"的第二个原因。
+   主题里的 .hljs / pre code.hljs / code.hljs 三条**没有抄**：它们设背景与内边距，
+   会盖掉我们特意画在滚动容器上的底色。 */
+#ofai-file-overlay .ofai-fpv-code .hljs-doctag,
+#ofai-file-overlay .ofai-fpv-code .hljs-keyword,
+#ofai-file-overlay .ofai-fpv-code .hljs-meta .hljs-keyword,
+#ofai-file-overlay .ofai-fpv-code .hljs-template-tag,
+#ofai-file-overlay .ofai-fpv-code .hljs-template-variable,
+#ofai-file-overlay .ofai-fpv-code .hljs-type,
+#ofai-file-overlay .ofai-fpv-code .hljs-variable.language_ { color: #ff7b72 !important }
+#ofai-file-overlay .ofai-fpv-code .hljs-title,
+#ofai-file-overlay .ofai-fpv-code .hljs-title.class_,
+#ofai-file-overlay .ofai-fpv-code .hljs-title.class_.inherited__,
+#ofai-file-overlay .ofai-fpv-code .hljs-title.function_ { color: #d2a8ff !important }
+#ofai-file-overlay .ofai-fpv-code .hljs-attr,
+#ofai-file-overlay .ofai-fpv-code .hljs-attribute,
+#ofai-file-overlay .ofai-fpv-code .hljs-literal,
+#ofai-file-overlay .ofai-fpv-code .hljs-meta,
+#ofai-file-overlay .ofai-fpv-code .hljs-number,
+#ofai-file-overlay .ofai-fpv-code .hljs-operator,
+#ofai-file-overlay .ofai-fpv-code .hljs-variable,
+#ofai-file-overlay .ofai-fpv-code .hljs-selector-attr,
+#ofai-file-overlay .ofai-fpv-code .hljs-selector-class,
+#ofai-file-overlay .ofai-fpv-code .hljs-selector-id { color: #79c0ff !important }
+#ofai-file-overlay .ofai-fpv-code .hljs-regexp,
+#ofai-file-overlay .ofai-fpv-code .hljs-string,
+#ofai-file-overlay .ofai-fpv-code .hljs-meta .hljs-string { color: #a5d6ff !important }
+#ofai-file-overlay .ofai-fpv-code .hljs-built_in,
+#ofai-file-overlay .ofai-fpv-code .hljs-symbol { color: #ffa657 !important }
+#ofai-file-overlay .ofai-fpv-code .hljs-comment,
+#ofai-file-overlay .ofai-fpv-code .hljs-code,
+#ofai-file-overlay .ofai-fpv-code .hljs-formula { color: #8b949e !important }
+#ofai-file-overlay .ofai-fpv-code .hljs-name,
+#ofai-file-overlay .ofai-fpv-code .hljs-quote,
+#ofai-file-overlay .ofai-fpv-code .hljs-selector-tag,
+#ofai-file-overlay .ofai-fpv-code .hljs-selector-pseudo { color: #7ee787 !important }
+#ofai-file-overlay .ofai-fpv-code .hljs-subst { color: #c9d1d9 !important }
+#ofai-file-overlay .ofai-fpv-code .hljs-section { color: #1f6feb !important; font-weight: bold !important }
+#ofai-file-overlay .ofai-fpv-code .hljs-bullet { color: #f2cc60 !important }
+#ofai-file-overlay .ofai-fpv-code .hljs-emphasis { color: #c9d1d9 !important; font-style: italic !important }
+#ofai-file-overlay .ofai-fpv-code .hljs-strong { color: #c9d1d9 !important; font-weight: bold !important }
+#ofai-file-overlay .ofai-fpv-code .hljs-addition { color: #aff5b4 !important; background-color: #033a16 !important }
+#ofai-file-overlay .ofai-fpv-code .hljs-deletion { color: #ffdcd7 !important; background-color: #67060c !important }
+
+/* 浅色（body.ofai-light）：同一套选择器，换 github.css 的色值 */
+body.ofai-light #ofai-file-overlay .ofai-fpv-code .hljs-doctag,
+body.ofai-light #ofai-file-overlay .ofai-fpv-code .hljs-keyword,
+body.ofai-light #ofai-file-overlay .ofai-fpv-code .hljs-meta .hljs-keyword,
+body.ofai-light #ofai-file-overlay .ofai-fpv-code .hljs-template-tag,
+body.ofai-light #ofai-file-overlay .ofai-fpv-code .hljs-template-variable,
+body.ofai-light #ofai-file-overlay .ofai-fpv-code .hljs-type,
+body.ofai-light #ofai-file-overlay .ofai-fpv-code .hljs-variable.language_ { color: #d73a49 !important }
+body.ofai-light #ofai-file-overlay .ofai-fpv-code .hljs-title,
+body.ofai-light #ofai-file-overlay .ofai-fpv-code .hljs-title.class_,
+body.ofai-light #ofai-file-overlay .ofai-fpv-code .hljs-title.class_.inherited__,
+body.ofai-light #ofai-file-overlay .ofai-fpv-code .hljs-title.function_ { color: #6f42c1 !important }
+body.ofai-light #ofai-file-overlay .ofai-fpv-code .hljs-attr,
+body.ofai-light #ofai-file-overlay .ofai-fpv-code .hljs-attribute,
+body.ofai-light #ofai-file-overlay .ofai-fpv-code .hljs-literal,
+body.ofai-light #ofai-file-overlay .ofai-fpv-code .hljs-meta,
+body.ofai-light #ofai-file-overlay .ofai-fpv-code .hljs-number,
+body.ofai-light #ofai-file-overlay .ofai-fpv-code .hljs-operator,
+body.ofai-light #ofai-file-overlay .ofai-fpv-code .hljs-variable,
+body.ofai-light #ofai-file-overlay .ofai-fpv-code .hljs-selector-attr,
+body.ofai-light #ofai-file-overlay .ofai-fpv-code .hljs-selector-class,
+body.ofai-light #ofai-file-overlay .ofai-fpv-code .hljs-selector-id { color: #005cc5 !important }
+body.ofai-light #ofai-file-overlay .ofai-fpv-code .hljs-regexp,
+body.ofai-light #ofai-file-overlay .ofai-fpv-code .hljs-string,
+body.ofai-light #ofai-file-overlay .ofai-fpv-code .hljs-meta .hljs-string { color: #032f62 !important }
+body.ofai-light #ofai-file-overlay .ofai-fpv-code .hljs-built_in,
+body.ofai-light #ofai-file-overlay .ofai-fpv-code .hljs-symbol { color: #e36209 !important }
+body.ofai-light #ofai-file-overlay .ofai-fpv-code .hljs-comment,
+body.ofai-light #ofai-file-overlay .ofai-fpv-code .hljs-code,
+body.ofai-light #ofai-file-overlay .ofai-fpv-code .hljs-formula { color: #6a737d !important }
+body.ofai-light #ofai-file-overlay .ofai-fpv-code .hljs-name,
+body.ofai-light #ofai-file-overlay .ofai-fpv-code .hljs-quote,
+body.ofai-light #ofai-file-overlay .ofai-fpv-code .hljs-selector-tag,
+body.ofai-light #ofai-file-overlay .ofai-fpv-code .hljs-selector-pseudo { color: #22863a !important }
+body.ofai-light #ofai-file-overlay .ofai-fpv-code .hljs-subst { color: #24292e !important }
+body.ofai-light #ofai-file-overlay .ofai-fpv-code .hljs-section { color: #005cc5 !important; font-weight: bold !important }
+body.ofai-light #ofai-file-overlay .ofai-fpv-code .hljs-bullet { color: #735c0f !important }
+body.ofai-light #ofai-file-overlay .ofai-fpv-code .hljs-emphasis { color: #24292e !important; font-style: italic !important }
+body.ofai-light #ofai-file-overlay .ofai-fpv-code .hljs-strong { color: #24292e !important; font-weight: bold !important }
+body.ofai-light #ofai-file-overlay .ofai-fpv-code .hljs-addition { color: #22863a !important; background-color: #f0fff4 !important }
+body.ofai-light #ofai-file-overlay .ofai-fpv-code .hljs-deletion { color: #b31d28 !important; background-color: #ffeef0 !important }
+/* ── Markdown 预览的皮肤（2026-11-29 按设计系统重写）────────────────────
+   这一段存在的理由是**免疫**：酒馆把 h1..h6 / p / table / code 全部重画了一遍，
+   不逐条 !important 压回来，预览里就是一堆"标题大得离谱、行内 code 一整块浅底、
+   表格用酒馆的边框色"。所以结构（哪些元素必须写回什么）保持原样，这里只换**取值**。
+
+   取值原则（写死，别再各自发挥）：
+   · 纸不是卡片：文档就是面板本身，透明底、无边框、无内边距 —— 原来那圈
+     "1px 边框 + 8px 圆角 + 白底 + 14/16 内边距" 的卡片，正是"看起来像没做完"的根源之一。
+   · 量度：正文 40em 居中（中文一个字符 ≈ 1em，40em ≈ 40 字/行，是中文的舒适区；
+     15px 下约 600px）。面板再宽也不拉长行，两边留白靠 margin auto 均分。
+   · 字阶：24 / 20 / 17 / 15 / 13（h1..h4、正文），行高 1.25（标题）/ 1.72（正文）。
+   · 分隔：表格只留横线（表头一条重些），代码块用凹槽底 + 发丝边，引用块一条竖线。 */
+#ofai-file-overlay .ofai-fpv-md {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+    /* 免疫层对容器自己也写了 transparent/0/inherit，且它是 !important 的，所以这组也带 !important */
+    background: transparent !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    padding: 0 !important;
+    color: var(--ofai-fg) !important;
+    font-family: var(--ofai-font-sans) !important;
+    font-size: var(--ofai-fs-md) !important;      /* 15px：文档正文，比面板正文大一档 */
+    line-height: var(--ofai-lh-doc) !important;   /* 1.72 */
+    text-align: left !important;
+    word-break: break-word;
+    overscroll-behavior: contain;
+    /* 量度 + 居中：读起来像"一页"，而不是"一行拉到底" */
+    width: 100%;
+    max-width: 40em;
+    margin-inline: auto;
+    align-self: center;   /* 父级是 column flex：只有 auto margin 不够，得再点一次才真的居中 */
+}
+#ofai-file-overlay .ofai-fpv-md p { margin: 0 0 .85em !important; }
+#ofai-file-overlay .ofai-fpv-md > :first-child { margin-top: 0 !important; }
+#ofai-file-overlay .ofai-fpv-md > :last-child { margin-bottom: 0 !important; }
+#ofai-file-overlay .ofai-fpv-md h1,
+#ofai-file-overlay .ofai-fpv-md h2,
+#ofai-file-overlay .ofai-fpv-md h3,
+#ofai-file-overlay .ofai-fpv-md h4,
+#ofai-file-overlay .ofai-fpv-md h5,
+#ofai-file-overlay .ofai-fpv-md h6 {
+    margin: 1.45em 0 .55em !important;
+    font-weight: var(--ofai-fw-strong) !important;
+    font-style: normal !important;
+    line-height: var(--ofai-lh-tight) !important;
+    letter-spacing: -0.012em !important;
+    color: var(--ofai-fg-strong) !important;
+}
+#ofai-file-overlay .ofai-fpv-md h1 { font-size: var(--ofai-fs-2xl) !important; margin-top: .2em !important; }
+#ofai-file-overlay .ofai-fpv-md h2 { font-size: var(--ofai-fs-xl) !important; }
+#ofai-file-overlay .ofai-fpv-md h3 { font-size: var(--ofai-fs-lg) !important; }
+#ofai-file-overlay .ofai-fpv-md h4 { font-size: var(--ofai-fs-md) !important; }
+#ofai-file-overlay .ofai-fpv-md h5,
+#ofai-file-overlay .ofai-fpv-md h6 {
+    font-size: var(--ofai-fs-base) !important;
+    color: var(--ofai-fg-muted) !important;
+}
+#ofai-file-overlay .ofai-fpv-md strong,
+#ofai-file-overlay .ofai-fpv-md b { font-weight: var(--ofai-fw-strong) !important; }
+#ofai-file-overlay .ofai-fpv-md em,
+#ofai-file-overlay .ofai-fpv-md i { font-style: italic !important; }
+#ofai-file-overlay .ofai-fpv-md del,
+#ofai-file-overlay .ofai-fpv-md s { text-decoration: line-through !important; }
+#ofai-file-overlay .ofai-fpv-md a {
+    color: var(--ofai-accent) !important;
+    text-decoration: none !important;
+}
+/* md 正文里的链接下划线是 hover 临时态：触屏上点完会一直留着下划线，所以加守卫。 */
+@media (hover: hover) and (pointer: fine) {
+    #ofai-file-overlay .ofai-fpv-md a:hover { text-decoration: underline !important; }
+}
+#ofai-file-overlay .ofai-fpv-md ul,
+#ofai-file-overlay .ofai-fpv-md ol {
+    margin: .5em 0 .9em !important;
+    padding-left: 1.35em !important;
+}
+#ofai-file-overlay .ofai-fpv-md ul { list-style: disc !important; }
+#ofai-file-overlay .ofai-fpv-md ol { list-style: decimal !important; }
+/* display:list-item 必须写回来：免疫层的 list-style:none 挡不住酒馆把 li 设成 block
+   （那样连圆点都没了）。
+   ⚠️ list-style-type:inherit 也必须写回来：免疫层是 `*`，它给**每个 li 自己**都写了
+   `list-style: none !important`，而 li 自己的值会盖过从 ul 继承来的 disc ——
+   只写 ul 是不够的（实测：ul 的 listStyleType=disc，li 的却是 none，屏幕上真的没有圆点）。
+   inherit 让 li 拿到父列表的 disc/decimal，巢状 ol/ul 也能各自正确。 */
+#ofai-file-overlay .ofai-fpv-md li {
+    display: list-item !important;
+    list-style-type: inherit !important;
+    list-style-position: outside !important;
+    margin: .2em 0 !important;
+}
+#ofai-file-overlay .ofai-fpv-md li::marker { color: var(--ofai-fg-subtle) !important; }
+#ofai-file-overlay .ofai-fpv-md li > ul,
+#ofai-file-overlay .ofai-fpv-md li > ol { margin: .2em 0 !important; }
+#ofai-file-overlay .ofai-fpv-md blockquote {
+    margin: .8em 0 !important;
+    padding: 2px 0 2px 14px !important;
+    border-left: 2px solid var(--ofai-line-strong) !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    color: var(--ofai-fg-muted) !important;
+}
+#ofai-file-overlay .ofai-fpv-md code {
+    font-family: var(--ofai-font-mono) !important;
+    font-size: .88em !important;
+    padding: 1px 5px !important;
+    border: 1px solid var(--ofai-line-faint) !important;
+    border-radius: 3px !important;
+    background: var(--ofai-surface-inset) !important;
+    color: var(--ofai-fg) !important;
+    white-space: pre-wrap !important;
+}
+#ofai-file-overlay .ofai-fpv-md pre {
+    margin: .9em 0 1.1em !important;
+    padding: 14px 16px !important;
+    max-width: 100% !important;
+    overflow: auto !important;
+    white-space: pre !important;
+    border: 1px solid var(--ofai-line-faint) !important;
+    border-radius: 8px !important;
+    background: var(--ofai-surface-inset) !important;
+    line-height: var(--ofai-lh-snug) !important;
+    font-size: var(--ofai-fs-sm) !important;
+}
+#ofai-file-overlay .ofai-fpv-md pre code {
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    font-size: inherit !important;
+    white-space: pre !important;
+}
+/* 宽表格在窄面板里能横向滚（display:block + overflow:auto 是 README 的通行做法）。
+   只留横线：四边全框的表格在文档里像 Excel 截图，不像文档。 */
+#ofai-file-overlay .ofai-fpv-md table {
+    display: block;
+    max-width: 100% !important;
+    overflow: auto !important;
+    margin: .9em 0 1.2em !important;
+    border-collapse: collapse !important;
+    border: 0 !important;
+    font-size: var(--ofai-fs-sm) !important;
+    line-height: var(--ofai-lh-snug) !important;
+}
+#ofai-file-overlay .ofai-fpv-md th,
+#ofai-file-overlay .ofai-fpv-md td {
+    padding: 6px 14px 6px 0 !important;
+    border: 0 !important;
+    border-bottom: 1px solid var(--ofai-line) !important;
+    text-align: left !important;
+}
+#ofai-file-overlay .ofai-fpv-md th {
+    font-weight: var(--ofai-fw-medium) !important;
+    font-size: var(--ofai-fs-xs) !important;
+    color: var(--ofai-fg-muted) !important;
+    background: transparent !important;
+    border-bottom-color: var(--ofai-line-strong) !important;
+}
+#ofai-file-overlay .ofai-fpv-md tr:last-child td { border-bottom: 0 !important; }
+#ofai-file-overlay .ofai-fpv-md hr {
+    margin: 1.4em 0 !important;
+    border: 0 !important;
+    border-top: 1px solid var(--ofai-line) !important;
+}
+#ofai-file-overlay .ofai-fpv-md img {
+    max-width: 100% !important;
+    height: auto !important;
+    border-radius: 8px !important;
+}
+#ofai-file-overlay .ofai-fpv-md input[type="checkbox"] {
+    width: 13px !important; height: 13px !important; margin-right: .4em !important;
+    /* 酒馆把 input[type=checkbox] 整个重画了（appearance:none + 自绘边框底色），
+       而免疫层又把底和边清零 —— 不写回 appearance 的话任务列表的复选框会变成透明方块 */
+    appearance: auto !important;
+    -webkit-appearance: checkbox !important;
+}
+#ofai-file-overlay .ofai-fpv-md kbd {
+    font-family: var(--ofai-font-mono) !important;
+    font-size: .9em !important;
+    padding: 1px 5px !important;
+    border: 1px solid var(--ofai-line-strong) !important;
+    border-bottom-width: 2px !important;
+    border-radius: 3px !important;
+    background: var(--ofai-surface-inset) !important;
+}
+#ofai-file-overlay .ofai-fpv-md sup,
+#ofai-file-overlay .ofai-fpv-md sub { font-size: .75em !important; }
+.ofai-fpv-img-wrap { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.ofai-fpv-img-wrap img.ofai-fpv-img-fit {
+    max-width: 100%; max-height: 60vh; object-fit: contain;
+    background: #111; border: 1px solid var(--ofai-line-strong); border-radius: var(--ofai-radius-lg);
+}
+.ofai-fpv-img-wrap img.ofai-fpv-img-full { max-width: none; max-height: none; }
+/* 原尺寸模式下**外框要放开高度**，否则"1:1"还是被裁在框里，等于没起作用。
+   （不用 :has() —— 那要求 Chrome 105+，这里用 JS 同步加个类，老浏览器也照样对。） */
+.ofai-fpv-img-scroll { max-width: 100%; max-height: 62vh; overflow: auto; border-radius: var(--ofai-radius-lg); }
+.ofai-fpv-img-scroll.ofai-fpv-img-full { max-height: none; }
+/* 浅色模式：行号栏/md 那套颜色现在统一由 #ofai-file-overlay 上的 --ofai-fpv-* 变量切换
+   （见上面那段），所以这里只剩图片和提示文字两条。 */
+body.ofai-light .ofai-fpv-img-wrap img { background: #fafafa; border-color: var(--ofai-line); }
+body.ofai-light .ofai-fpv-note { color: var(--ofai-fg-subtle); }
+body.ofai-light .ofai-fpv-note b { color: var(--ofai-fg); }
+
+/* ══════════════════════════════════════════════════════════════════════════
+   标签栏（子 agent 面板 / 文件预览共用那一排标签页）
+   位置（本轮改的）： 面板**自己内部的一行** —— 挂在活动面板的 .ofai-agent-overlay-panel 里、
+   **紧跟标题行（head）之后、内容区（-conv）之前**，也就是那个面板的第 2 个孩子。
+   为什么是"面板内部"、以及为什么**绝不许**再挂进酒馆的 #sheld / #chat（上一轮那个错挂法），
+   都写在 ui/overlay-tabs.js 文件顶部。
+   几何： 面板是纵向 flex 盒子（flex-direction:column）⇒ 标签栏在流里占一行，内容区自然被
+   挤下去，和内容有明确的上下边界；不需要、也不该再由 overlay-shell 去推 overlay 的 top
+   （那套"按标签栏高度让位"的写法已整个删掉，见 overlay-shell.js 的 applyOne）。
+   ⚠️ 这里**不写 order**：面板里标题行必须排在最上面，而早先给 #sheld 写的 `order:-1`
+   会把标签栏排到标题行**上面**去 —— 那正是"挂错地方"的另一个变体，一并删掉。
+   观感照现有的"标签（芯片）"那套来，但有两点按用户口径改了：
+     · 芯片的 × 在**左边**；标签栏的 × 在**右边**；
+     · 芯片的 × 一直可见；标签栏的 × **只有鼠标悬停才显示**（触屏上永远不显示，
+       免得手指一点就误关 —— :hover 用文件顶部那条 (hover:hover) and (pointer:fine) 守卫）。
+   手机端不出这一排（用户口径）：判据复用 dom.js 的 isMobileLayout()，JS 给挂载点挂
+   .ofai-tabbar-off；下面还有一条 media 兜底（JS 没跑起来/桩坏了也不会漏出来）。
+   色值全部写死成我们自己的两套，绝不借酒馆主题变量（酒馆原生类名一个都不用）。
+   ══════════════════════════════════════════════════════════════════════════ */
+/* ══════════════════════════════════════════════════════════════════════════
+   标签栏 + 实例层（子 agent 面板与文件预览共用的那一排）
+   2026-11-29 重做。用户口径没变（这些是功能约定，一条都没动）：
+     · 横向一条、不换行；标签按文字自适应宽度，上限 220px，超了省略号
+     · 标签多了横向滚动，**不换行、不压窄**
+     · 预览态（未固定）标题斜体；卸载过的标签虚线框 + 文字淡一档 + 点了重新加载
+     · 面板的 × 是"关整块面板"，标签上的 × 是"关这一个标签" —— 两者语义不同
+     · 手机端不出标签栏（misc.css 另有一套整屏形态）
+   重做的是观感：标签栏与头同属 chrome 面（--ofai-bg-subtle），
+   选中标签跟内容同色并与内容连成一片（浏览器/编辑器通行做法），
+   选中指示条留在底边（Material 3 的 secondary tabs 就是这个位置）。
+   ══════════════════════════════════════════════════════════════════════════ */
+.ofai-tabbar {
+    position: relative; z-index: 9;
+    flex: 0 0 auto;
+    display: flex; flex-wrap: nowrap; flex-direction: row; align-items: flex-end; gap: var(--ofai-space-1);
+    min-width: 0; max-width: 100%;
+    /* 36px：dockview 的组头是 35px，我们取自己那档 36（--ofai-control-h），差 1px 看不出来 */
+    height: 36px; box-sizing: border-box;
+    padding: var(--ofai-space-1) var(--ofai-space-2) 0;
+    border-bottom: 1px solid var(--ofai-line);
+    background: var(--ofai-bg-subtle);
+}
+/* "没标签 / 手机端 / 没有活动面板"三种情况都不占地方 */
+.ofai-tabbar:not(.ofai-tabbar-on),
+.ofai-tabbar-off .ofai-tabbar { display: none; }
+/* ── 子 agent 面板：壳上那条 head 收掉 ────────────────────────────────────────
+   头部现在是**每个实例一份**的（标题/状态/动作跟着当前那个代理走，见 agent-panel.js 的
+   buildAgentInstance）。壳上那条是"多实例之前"留下的老壳，实测永远是空的 40px，
+   里面只剩一颗和实例头重复的叉 —— 结果是标签栏上面白顶一条 40px，内容少一截。
+   文件预览那种浮层不在此列（它的 head 里真的是标题/元信息/动作），所以只按 id 关这一种。 */
+#ofai-agent-overlay > .ofai-agent-overlay-panel > .ofai-agent-overlay-head { display: none; }
+/* 标签栏是面板里最上面那一条（顺序按 dockview / VS Code：标签在上、head 退成工具条），
+   圆角跟着面板走（停靠态 16px / 弹出态 0），否则方角会把面板自己的圆角盖掉一块。
+   用 inherit 就不用把两个数值抄一遍。两块面板现在同一套排法，不再只关子 agent 那一个 id。 */
+.ofai-agent-overlay > .ofai-agent-overlay-panel > .ofai-tabbar {
+    border-radius: inherit;
+    border-end-start-radius: 0;
+    border-end-end-radius: 0;
+}
+.ofai-tabbar-list {
+    flex: 1 1 auto; min-width: 0; height: 100%;
+    display: flex; flex-wrap: nowrap; flex-direction: row; align-items: flex-end; gap: 0;
+    overflow-x: auto; overflow-y: hidden;
+    /* 横向滚动条在这条 38px 高的带子里太抢眼：藏掉，靠两端的渐隐提示"还有更多"。
+       渐隐用 mask 做（纯 CSS，不靠 JS 判断能不能滚）：8px 之外完全不透明，
+       标签本身有 8px 内缩，正常状态下这一段是空的，看不见任何副作用。 */
+    scrollbar-width: none;
+    mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 14px), transparent 100%);
+    -webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 14px), transparent 100%);
+}
+.ofai-tabbar-list::-webkit-scrollbar { display: none; }
+.ofai-tabbar-actions { flex: 0 0 auto; display: flex; align-items: center; gap: var(--ofai-space-1); height: 100%; padding-bottom: var(--ofai-space-1); }
+.ofai-tabbar-btn {
+    flex: 0 0 auto; display: inline-grid; place-items: center;
+    height: var(--ofai-control-h-sm); min-width: var(--ofai-control-h-sm);
+    padding: 0 var(--ofai-space-1); box-sizing: border-box;
+    font-family: inherit; font-size: var(--ofai-text-sm); line-height: 1;
+    border-radius: var(--ofai-radius-md); cursor: pointer;
+    background: transparent; color: var(--ofai-fg-muted); border: 1px solid transparent;
+    transition: background-color var(--ofai-dur) var(--ofai-ease-std),
+                color var(--ofai-dur) var(--ofai-ease-std);
+}
+.ofai-tabbar-min { font-size: var(--ofai-text-lg); }
+@media (hover: hover) and (pointer: fine) {
+    .ofai-tabbar-btn:hover { background: var(--ofai-bg-hover); color: var(--ofai-fg); }
+}
+/* 焦点环用 outline 画在**内侧**（offset -2px）：标签栏是横向滚动容器，
+   box-shadow 画在盒子外会被 overflow 裁掉一半，键盘用户就看不见焦点在哪。 */
+.ofai-tabbar-btn:focus-visible,
+.ofai-tab:focus-visible,
+.ofai-tab-x:focus-visible { outline: 2px solid var(--ofai-accent); outline-offset: -2px; }
+
+/* 单个标签：尺寸只由内容决定（flex:0 0 auto）—— 绝不 flex:1，
+   那正是"每个标签占满一整行、上下堆叠"那个缺陷的来源。 */
+.ofai-tab {
+    flex: 0 0 auto; width: auto; max-width: 220px; min-width: 0;
+    display: inline-flex; align-items: center; gap: var(--ofai-space-1);
+    height: var(--ofai-control-h); box-sizing: border-box;
+    padding: 0 var(--ofai-space-2);
+    /* ⚠️ 下边框写 **宽度 0**，不能写 `border-bottom: none`：
+       那条简写只把 style 设成 none、宽度仍是初始的 medium(3px)，
+       等下 .ofai-tab-off 把 style 改回 dashed（卸载态虚线框），底部就会凭空冒出
+       一条 3px 虚线的"垫脚"，比其它标签矮一截、还压到标签栏的分隔线上。 */
+    border: 1px solid transparent; border-bottom-width: 0;
+    border-radius: var(--ofai-radius-md) var(--ofai-radius-md) 0 0;
+    background: transparent; color: var(--ofai-fg-muted);
+    font-family: inherit; font-size: var(--ofai-text-sm); line-height: 1;
+    cursor: pointer; user-select: none; -webkit-user-select: none;
+    transition: background-color var(--ofai-dur) var(--ofai-ease-std),
+                color var(--ofai-dur) var(--ofai-ease-std);
+}
+.ofai-tab-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 预览态（未固定）：标题**斜体**（照 VS Code）。固定之后就是正常文本。 */
+.ofai-tab-preview .ofai-tab-text { font-style: italic; }
+.ofai-tab-pinned .ofai-tab-text { font-style: normal; }
+@media (hover: hover) and (pointer: fine) {
+    .ofai-tab:hover { background: var(--ofai-bg-hover); color: var(--ofai-fg); }
+}
+/* 关闭键：**常驻占位**，只靠透明度开关。
+   ⚠️ 这里以前是 display:none → inline-grid：鼠标一进标签，这个 16px 的按钮就挤进排版，
+   标签当场被撑宽 20px（16 + gap 4），整排标签跟着重排、溢出位置和滚动量一起跳。
+   现在它一直在排版里（宽高固定、flex 不收缩），悬停只改 opacity / pointer-events，
+   标签宽度从头到尾不变；键盘 Tab 走到它时用 :focus-visible 让它现身。 */
+.ofai-tab-x {
+    flex: 0 0 auto; border: 0; cursor: pointer;
+    display: inline-grid; place-items: center;
+    opacity: 0; pointer-events: none;
+    width: 16px; height: 16px; padding: 0; line-height: 1;
+    border-radius: var(--ofai-radius-sm);
+    background: transparent; color: var(--ofai-fg-subtle);
+    font-size: var(--ofai-text-md); font-family: inherit;
+    transition: opacity var(--ofai-dur-fast) var(--ofai-ease-std),
+                background-color var(--ofai-dur-fast) var(--ofai-ease-std),
+                color var(--ofai-dur-fast) var(--ofai-ease-std);
+}
+@media (hover: hover) and (pointer: fine) {
+    .ofai-tab:hover .ofai-tab-x { opacity: 1; pointer-events: auto; }
+    .ofai-tab-x:hover { background: var(--ofai-danger-soft); color: var(--ofai-danger); }
+}
+/* 键盘走上来也要看得见（opacity:0 的元素照样能被 Tab 聚焦） */
+.ofai-tab-x:focus-visible { opacity: 1; pointer-events: auto; }
+/* dockview 规范：**当前** tab 的叉号常显，非当前 tab 只在悬停时出现。
+   这样"现在这一条能关"一直看得见，同时不挤占其它标签的视觉。 */
+.ofai-tab-on .ofai-tab-x { opacity: 1; pointer-events: auto; }
+/* 标签之间的 1px 分隔线（dockview 的 .dv-tab:not(:first-child)::before 那一路）：
+   画在**非当前**标签的右沿，当前 tab 那一侧不画 —— 于是它跟内容区连成一片。 */
+.ofai-tab:not(.ofai-tab-on) { box-shadow: inset -1px 0 0 var(--ofai-line); }
+/* 选中：把这条标签"接到"下面的内容上 ——
+   底边下探 1px 盖掉标签栏的分隔线，底色与内容区同色，于是标签和内容连成一片；
+   识别标记改到**上沿**那条 2px 强调线（浏览器/编辑器都这么做：底边已经被"接缝"占了）。
+   强调线用 inset 阴影而不是 border：不改变盒子高度，选中/取消时标签不跳像素。 */
+.ofai-tab-on {
+    position: relative; z-index: 1;
+    margin-bottom: -1px;
+    background: var(--ofai-bg);
+    color: var(--ofai-fg-strong);
+    border-color: var(--ofai-line); border-bottom-color: var(--ofai-bg);
+    /* dockview 不用强调条：当前 tab 的辨识来自"底色 == 内容底色 + 分隔线在它下面消失 + 字重"。
+       原来那条 inset 0 2px 强调线在这里删掉 —— 两套规范不要混着用。 */
+    box-shadow: none;
+}
+.ofai-tab-on .ofai-tab-text { font-weight: 600; }
+@media (hover: hover) and (pointer: fine) {
+    .ofai-tab-on:hover { background: var(--ofai-bg); }
+}
+/* 卸载过的标签 = 快捷方式：文字**明显**淡一档，边框改虚线（点一下重新加载）。
+   ⚠️ 必须写成 .ofai-tab.ofai-tab-off .ofai-tab-text（两个类 + 内层 span，特异性 0,3,0），
+   才压得过 .ofai-tab-on（0,1,0）和 .ofai-tab-on .ofai-tab-text（0,2,0）——
+   否则"当前选中的那一条恰好被卸载"时颜色还是亮的，浅色态就白做了。
+   判据仍是 getComputedStyle 的文字色（深色档 #7a7a7a / 浅色档 #a8a8a8），下面两条保持不变。 */
+.ofai-tab.ofai-tab-off { border-width: 1px; border-bottom-width: 0; border-style: dashed; border-color: var(--ofai-line-strong); }
+/* 选中 + 卸载同时在身上时，底边仍要"接"到内容（不然虚线框底下漏一条） */
+.ofai-tab-on.ofai-tab-off { border-bottom-color: var(--ofai-bg); }
+.ofai-tab.ofai-tab-off .ofai-tab-text { color: #7a7a7a; }
+
+/* ── 浅色档：上面写死的两处（卸载文字色）与面之间的关系 ── */
+body.ofai-light .ofai-tabbar { background: var(--ofai-bg-subtle); }
+body.ofai-light .ofai-tab { color: var(--ofai-fg-muted); }
+body.ofai-light .ofai-tab-on { background: var(--ofai-bg); color: var(--ofai-fg-strong); border-color: var(--ofai-line); }
+body.ofai-light .ofai-tab.ofai-tab-off .ofai-tab-text { color: #a8a8a8; }
+@media (hover: hover) and (pointer: fine) {
+    body.ofai-light .ofai-tab:hover { background: var(--ofai-bg-hover); }
+    body.ofai-light .ofai-tab-on:hover { background: var(--ofai-bg); }
+}
+
+/* media 兜底：窄屏 / 触屏一律不出标签栏（和 isMobileLayout() 的判据同口径）。
+   !important 是必要的：JS 那条 .ofai-tabbar-on 是类选择器，同特异性下要靠它压住。 */
+@media (max-width: 768px), (pointer: coarse) {
+    .ofai-tabbar { display: none !important; }
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   实例层：面板里每个"实例"一层 .ofai-tab-pane（切换标签**不卸载**，
+   起码最近 5 个留着；卸载过的变浅色、点它重新加载）。
+   结构：.ofai-agent-overlay-panel > head + 标签栏 + conv（共用容器）
+        conv > .ofai-tab-pane × N（一次只显示一个）
+   ⚠️ 两件事必须成对写：
+     ① 面板是 flex-direction:column ⇒ pane 要 flex:1; min-height:0 才吃满剩余高度；
+     ② pane 上带 `hidden` 属性（不是内联 display:none）—— 基础规则里那条
+        `display:flex` 是**作者样式**，压得过浏览器默认的 `[hidden]{display:none}`，
+        所以必须自己再写一条 [hidden] 覆盖，否则隐藏的那些实例照旧排在屏幕上。
+   为什么 .ofai-tab-pane 自己就是滚动容器：每个实例的滚动位置要各自保住
+   （overlay-tabs.js 的 restoreScrollOfActive 按**实例 id** 记 scrollTop）。
+   ══════════════════════════════════════════════════════════════════════════ */
+/* 共用内容区顶上**不留内边距**：标签栏是它的兄弟，留一截的话实例内容区
+   就会比"标签栏下边"低这么多（测试台 ㉔A8b 量的是"内容区 top == 标签栏 bottom"）。 */
+#ofai-file-common-conv, #ofai-agent-common-conv { padding-top: 0; }
+.ofai-tab-pane {
+    flex: 1; min-height: 0; position: relative;
+    display: flex; flex-direction: column;
+    overflow-y: auto; overflow-anchor: none;
+    overscroll-behavior: contain;
+    /* 两条都必须显式写：
+       ① min-width —— 纵向 flex 容器里默认 auto，子元素会被最长那一行往上顶；
+       ② width —— 父级 .ofai-agent-overlay-conv 是 align-items:center（给聊天气泡用的），
+          在这条对齐线下子项宽度按内容算，pane 会被一条长注释撑到 1072px 冲出屏幕。 */
+    min-width: 0;
+    width: 100%;
+    border-radius: 0;
+}
+.ofai-tab-pane[hidden] { display: none; }
+/* 面板里的"实例头"：观感与共用壳那条 head 一致（壳那条给第一个实例兜底，这里给后续实例） */
+.ofai-tab-pane > .ofai-agent-overlay-head {
+    display: flex; align-items: center; gap: var(--ofai-space-2);
+    padding: 0 var(--ofai-space-2) 0 var(--ofai-space-3);
+    height: 40px; box-sizing: border-box; overflow: hidden;
+    border-bottom: 1px solid var(--ofai-line); flex-shrink: 0;
+    background: var(--ofai-bg-subtle);
+    border-radius: 0;
+}
+
+/* 桌面端：标签收窄一点、留白对齐 8 网格（手机端不进来） */
+@media (min-width: 769px) and (pointer: fine) {
+    .ofai-tabbar { height: 38px; }
+    .ofai-tab { height: var(--ofai-control-h); max-width: 220px; }
+}
+.ofai-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: flex-start;
+    background: var(--ofai-bg-inset); border: 1px solid var(--ofai-line-strong); border-radius: var(--ofai-radius-md);
+    /* 右内边距回到 8px（原来写 34px 是为了给右上角那个"从用过的标签里挑"按钮让位；
+       按钮已经删了，再留着那 34px 就是框右边永远空一条，标签早早被挤到下一行）。 */
+    padding: 6px 8px; position: relative; min-height: 38px; }
+.ofai-chips-list { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; flex: 1; min-width: 0; }
+.ofai-chips-chip { display: inline-flex; align-items: center; gap: 2px; flex: 0 0 auto;
+    background: #4a4a4a; color: #e8e8e8; border-radius: var(--ofai-radius-sm); padding: 3px 8px 3px 3px;
+    font-size: var(--ofai-text-sm); line-height: 1.4; max-width: 100%; }
+.ofai-chips-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: text; }
+/* 就地改名的小输入框（点芯片文字出现）。它是**独立**元素，不是主输入框 —— 理由见 chips.js 里
+   那段注释（"还没成为标签的半截词"和"已经存在的标签"两者对失焦的语义正好相反）。
+   深色底 + 浅色底**两套都要写**：只写深色那套的话，切到浅色主题时它就是一块压在浅色卡片上的
+   近黑方块（这个坑在 .ofai-file-row 上已经踩过一次了）。 */
+.ofai-chips-edit { flex: 0 1 auto; min-width: 56px; max-width: 160px;
+    background: #1f1f1f; color: #f0f0f0; border: 1px solid #6a6a6a; border-radius: var(--ofai-radius-sm);
+    font-size: var(--ofai-text-sm); line-height: 1.4; padding: 2px 4px; outline: none; }
+.ofai-chips-x { flex: 0 0 auto; border: 0; cursor: pointer; background: #3a3a3a; color: #cfcfcf;
+    border-radius: var(--ofai-radius-sm); width: 16px; height: 16px; line-height: 1; font-size: var(--ofai-text-sm); padding: 0;
+    display: inline-flex; align-items: center; justify-content: center; }
+.ofai-chips-x:hover { background: #6b3a3a; color: #fff; }
+.ofai-chips-input { flex: 1 1 90px; min-width: 90px; background: transparent; border: 0;
+    outline: none; color: var(--ofai-fg); font-size: var(--ofai-text-sm); padding: 3px 2px; }
+.ofai-chips-input::placeholder { color: #7a7a7a; }
+/* 候选面板贴在**这个框的正下方**、左右各让 4px。
+   原来是 `right: 4px; top: 32px` —— 那是照着右上角那个按钮的位置量的（面板要盖在按钮底下）；
+   按钮没了，那套坐标就把面板悬在半空、和输入框对不上。`top: 100%` 而不是写死像素：
+   芯片一换行框就变高，写死像素的话面板会直接压在芯片上。
+   不用 `max-width` 了：left/right 一起给，面板自然跟着输入框的宽度走。 */
+.ofai-chips-pop { position: absolute; left: 4px; right: 4px; top: calc(100% + 4px); z-index: 5;
+    max-height: 160px; overflow: auto; background: var(--ofai-bg-elevated); border: 1px solid var(--ofai-line-strong);
+    border-radius: var(--ofai-radius-md); padding: 4px; display: flex; flex-wrap: wrap; gap: 4px; }
+.ofai-chips-sug { border: 0; cursor: pointer; background: #3a3a3a; color: var(--ofai-fg);
+    border-radius: var(--ofai-radius-sm); padding: 3px 8px; font-size: var(--ofai-text-sm); }
+.ofai-chips-sug:hover { background: #4d4d4d; }
+/* "还没有别处用过的标签"这句提示。默认档已经不用它了（一个候选都没有时按用户的要求直接收起，
+   不弹空壳），只留给反向控制 `__ofaiChipPickButtonOnly` 那条旧路 —— 那档要忠实复现旧按钮，
+   连"没有候选时弹一句提示"一起复现，所以这条留在这儿不算死代码。 */
+.ofai-chips-empty { color: #8a8a8a; font-size: var(--ofai-text-sm); padding: 4px 6px; }
+body.ofai-light .ofai-chips { background: var(--ofai-bg-subtle); border-color: #ddd; }
+body.ofai-light .ofai-chips-chip { background: #dcdcdc; color: var(--ofai-fg-strong); }
+/* 浅色主题下就地改名框：白底深字，配可见的灰描边（跟深色那套一一对应）。 */
+body.ofai-light .ofai-chips-edit { background: #fff; color: var(--ofai-fg-strong); border-color: #b5b5b5; }
+body.ofai-light .ofai-chips-x { background: #c8c8c8; color: #444; }
+body.ofai-light .ofai-chips-x:hover { background: #c98b8b; color: #fff; }
+body.ofai-light .ofai-chips-input { color: var(--ofai-fg-strong); }
+body.ofai-light .ofai-chips-input::placeholder { color: var(--ofai-fg-muted); }
+body.ofai-light .ofai-chips-pop { background: #fff; border-color: #ddd; }
+body.ofai-light .ofai-chips-sug { background: #eee; color: var(--ofai-fg-strong); }
+body.ofai-light .ofai-chips-sug:hover { background: #e0e0e0; }
+/* ── 候选条目的底色：正面淡绿 / 负面淡红 / 两边都出现过 = 半红半绿 ──────────
+   用户要的是"在候选里挑词的时候，一眼看出这个词是正面还是负面"。
+   ⚠️ 分色**只加在候选条目上**：已经加成芯片的标签一律是上面那块中性底色 ——
+   框本身已经说明了它是哪一边，再给芯片上色只会让两个框的颜色互相打架
+   （同一个词两边都可能标，那样两个框里会各画一种颜色）。
+   深色档**不能**照抄浅色那套淡色：深底上它会亮得刺眼，还会把酒馆面板本身的层次压平，
+   所以深色档改用低饱和 + 半透明的红绿（在深底上呈现为"染了一点色"，不抢文字）。
+   浅色档（body.ofai-light）才是用户点名要看效果的那一套。
+   ⚠️ 两边都要写：只写深色那套的话，浅色下候选还是原来那块中性灰 —— 这个坑在
+   .ofai-chips-edit 上已经踩过一次了。
+   文字色跟着底色一起定：底是淡的 ⇒ 字要深；底是深底上染的一点色 ⇒ 字要浅。
+   只改底色不管字色的话，深色档下深字压深底就读不出来了。 */
+.ofai-chips-sug.ofai-chips-sug-pos { background: rgba(76, 175, 80, 0.22); color: #dff5e0; }
+.ofai-chips-sug.ofai-chips-sug-neg { background: rgba(229, 57, 53, 0.22); color: #fbe0df; }
+body.ofai-light .ofai-chips-sug.ofai-chips-sug-pos { background: #d9f2d9; color: #1c3a1e; }
+body.ofai-light .ofai-chips-sug.ofai-chips-sug-neg { background: #f7dcdc; color: #3a1c1c; }
+/* 悬停：色还是那个色，只加深一点。写这一档时特意不动别的东西 ——
+   这里只是给鼠标指到的条目一点反馈，不是换一套配色。
+   `background-image: none` 是给下面那个渐变条目收尾用的：鼠标移到"两边都有"那条上时，
+   渐变（background-image）会盖住这里设的 background-color，看起来就像"悬停失效"了。 */
+.ofai-chips-sug.ofai-chips-sug-pos:hover { background: rgba(76, 175, 80, 0.34); background-image: none; }
+.ofai-chips-sug.ofai-chips-sug-neg:hover { background: rgba(229, 57, 53, 0.34); background-image: none; }
+body.ofai-light .ofai-chips-sug.ofai-chips-sug-pos:hover { background: #c3e8c5; background-image: none; }
+body.ofai-light .ofai-chips-sug.ofai-chips-sug-neg:hover { background: #efc7c7; background-image: none; }
+/* 两边都出现过的标签：左半边红、右半边绿，横着切一半。
+   用一条渐变就够，**不动 DOM 结构**（再塞两个半透明子元素的话，候选的文字基线、
+   省略号、点击热区都要跟着重算）。左红右绿与"正面在左、负面在右"这个读法一致，
+   和上一版给芯片用的方向也一致（用户已经在那张图上认过这个方向）。
+   这两条必须排在上面单色那几条**后面**：特异性相同（都是两个类），靠书写顺序压过单色底。 */
+.ofai-chips-sug.ofai-chips-sug-both {
+    background: linear-gradient(110deg, rgba(229, 57, 53, 0.34) 0 50%, rgba(76, 175, 80, 0.34) 50% 100%);
+    color: #f4f4f4; }
+body.ofai-light .ofai-chips-sug.ofai-chips-sug-both {
+    background: linear-gradient(110deg, #f7dcdc 0 50%, #d9f2d9 50% 100%); color: var(--ofai-fg-strong); }
+/* "两边都有"那条的悬停：深浅只在透明度上走，切分位置不动 ——
+   动切分位置会让鼠标一移上去那半边的宽度就变，看着像在抖。 */
+.ofai-chips-sug.ofai-chips-sug-both:hover {
+    background: linear-gradient(110deg, rgba(229, 57, 53, 0.48) 0 50%, rgba(76, 175, 80, 0.48) 50% 100%); }
+body.ofai-light .ofai-chips-sug.ofai-chips-sug-both:hover {
+    background: linear-gradient(110deg, #efc7c7 0 50%, #c3e8c5 50% 100%); }
+
+/* ── 推荐子agent：一条配置一张卡 ─────────────────────────────────────────── */
+.ofai-ra-card { border: 1px solid var(--ofai-line-strong); border-radius: var(--ofai-radius-lg); padding: 10px 12px;
+    margin: 0 0 10px; background: #232323; }
+/* 卡片第一行 = 名称输入框 + 来源徽标。手机上（窄屏）**名称框必须始终可用**。
+   以前是"徽标 flex:0 0 auto（不收缩）+ 名称列 min-width:0"，徽标上那串字越长，名称框就被
+   挤得越扁 —— 实测 360px 宽的容器里，一个 UUID 长度的徽标能把名称框压到只剩 59px（宽屏下
+   看不出问题，因为空间够）。所以这一行改成"放不下就换行 + 名称列有最小宽度 + 徽标自己可压缩"：
+   · flex-wrap：徽标宁可换到第二行，也不去抢名称框的宽度；
+   · 名称列的 flex-basis 给足、再给 min-width：低于这个宽度就没法输入了；
+   · 徽标 max-width:100% + 省略号：再长的名字也只压自己，不会把整行撑出容器。
+   宽屏下三样都不起作用（空间够，谁也不收缩、谁也不换行），观感与改动前逐像素一致。 */
+.ofai-ra-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
+.ofai-ra-name { flex: 1 1 160px; min-width: 140px; }
+.ofai-ra-badge { font-size: var(--ofai-text-xs); color: #8a8a8a; border: 1px solid var(--ofai-line-strong);
+    border-radius: var(--ofai-radius-sm); padding: 1px 6px; flex: 0 1 auto; max-width: 100%;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ofai-ra-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; }
+.ofai-ra-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.ofai-ra-field.ofai-ra-wide { grid-column: 1 / -1; }
+.ofai-ra-label { font-size: var(--ofai-text-sm); color: #b8b8b8; }
+/* 「已启用 EJS」那一行小字：只在**那个扩展真的在**的时候才由 JS 建出来（见 settings-agents.js）。
+   颜色刻意比 label 淡一档、比 hint 亮一档：它是状态说明，不该抢过字段名。 */
+.ofai-ejs-on { font-size: var(--ofai-text-xs); color: #7fb3d5; margin-top: 2px; }
+.ofai-ra-hint { font-size: var(--ofai-text-xs); color: #808080; line-height: 1.5; }
+/* 「这一行的来源已经不在」那行如实说明（见 settings-agents.js 的地址栏）。
+   用 warn 色而不是 hint 灰：它是一个需要用户动手处理的状态，不是背景说明；
+   但也不做成错误红 —— 派遣照常进行（推荐配置坏了不是灾难，只是这一行套不上）。 */
+.ofai-ra-warn { font-size: var(--ofai-text-xs); color: #d8b26a; line-height: 1.5; }
+.ofai-ra-input, .ofai-ra-select, .ofai-ra-area, .ofai-pick-input {
+    width: 100%; box-sizing: border-box; background: var(--ofai-bg-inset); border: 1px solid var(--ofai-line-strong);
+    color: var(--ofai-fg); border-radius: var(--ofai-radius-md); padding: 6px 8px; font-size: var(--ofai-text-sm); }
+.ofai-ra-area { min-height: 64px; resize: vertical; font-family: inherit; }
+.ofai-ra-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; align-items: center; }
+.ofai-ra-btn { background: var(--ofai-bg-active); border: 1px solid var(--ofai-line-strong); color: var(--ofai-fg); border-radius: var(--ofai-radius-md);
+    padding: 5px 10px; font-size: var(--ofai-text-sm); cursor: pointer; }
+.ofai-ra-btn:hover { background: #3f3f3f; }
+.ofai-ra-btn.ofai-ra-danger:hover { background: #6b3a3a; border-color: #7a4444; }
+.ofai-ra-status { font-size: var(--ofai-text-xs); color: #8a8a8a; flex: 1 1 140px; min-width: 0; }
+.ofai-ra-status.ofai-ra-ok { color: #7fc47f; }
+.ofai-ra-status.ofai-ra-err { color: #e08a8a; }
+body.ofai-light .ofai-ra-card { background: #fafafa; border-color: #e2e2e2; }
+body.ofai-light .ofai-ra-label { color: #555; }
+body.ofai-light .ofai-ejs-on { color: #2b6ea8; }
+body.ofai-light .ofai-ra-hint { color: var(--ofai-fg-muted); }
+body.ofai-light .ofai-ra-warn { color: #8a6d1f; }
+body.ofai-light .ofai-ra-input, body.ofai-light .ofai-ra-select, body.ofai-light .ofai-ra-area {
+    background: #fff; border-color: #ddd; color: var(--ofai-fg-strong); }
+body.ofai-light .ofai-ra-btn { background: #eee; border-color: #ddd; color: var(--ofai-fg-strong); }
+body.ofai-light .ofai-ra-btn:hover { background: #e2e2e2; }
+body.ofai-light .ofai-ra-badge { color: var(--ofai-fg-muted); border-color: #ddd; }
+
+/* ── 模型名的自定义下拉（推荐子agent 那一栏）────────────────────────────────
+   为什么不用原生 `<input list>` + `<datalist>`：那层下拉是**浏览器画的**，白底、
+   系统字体、系统圆角，我们一个像素都改不了，也跟不上 ofai-light / ofai-dark 的切换
+   （用户截图里那块和整套 UI 完全不搭的白框就是它）。做法照 ui/chips.js 的候选面板。
+   注意：`.ofai-pick-input` 的底色并到上面 `.ofai-ra-input` 那一条里了，不再写第二份。 */
+.ofai-pick { position: relative; display: flex; flex-direction: column; }
+.ofai-pick-pop { position: absolute; left: 0; right: 0; top: 100%; margin-top: 2px;
+    z-index: 6; max-height: 180px; overflow: auto; background: var(--ofai-bg-elevated); border: 1px solid var(--ofai-line-strong);
+    border-radius: var(--ofai-radius-md); padding: 4px; display: flex; flex-direction: column; gap: 2px;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45); }
+.ofai-pick-item { width: 100%; text-align: left; border: 0; cursor: pointer; background: #3a3a3a;
+    color: var(--ofai-fg); border-radius: var(--ofai-radius-sm); padding: 4px 8px; font-size: var(--ofai-text-sm);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ofai-pick-item:hover { background: #4d4d4d; }
+body.ofai-light .ofai-pick-input { background: #fff; border-color: #ddd; color: var(--ofai-fg-strong); }
+body.ofai-light .ofai-pick-pop { background: #fff; border-color: #ddd;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12); }
+body.ofai-light .ofai-pick-item { background: #eee; color: var(--ofai-fg-strong); }
+body.ofai-light .ofai-pick-item:hover { background: #e0e0e0; }
+
+
+/* ══ 设置面板：分类导航（桌面左栏 / 手机下钻）═══════════════════════════════
+   两套形态共用同一份 DOM：桌面上左栏常在、右边只换页；手机上整块面板铺满屏幕，
+   先看见分类列表，点进去是二级页，标题栏左边的「‹」退回列表 —— 微信 / QQ 的
+   设置就是同一个操作模型。
+
+   断点 720px 必须和 ui/settings.js 里 matchMedia('(max-width: 720px)') 一致：
+   两边不一致时会出现"JS 以为是手机、CSS 以为是桌面"的中间态（返回键亮着、
+   列表也还在），那是最难查的一种错。 */
+.ofai-settings-panel { width: min(94%, 880px); }
+
+/* 桌面端窗口高度固定：切分类时面板不再跟着内容忽高忽低（内容在右侧栏里自己滚）。
+   手机上不受影响 —— 那边是整屏 100dvh，规则在 @media (max-width: 720px) 里。 */
+@media (min-width: 721px) {
+    .ofai-settings-panel {
+        height: min(780px, calc(100dvh - 48px));
+        max-height: none;
+    }
+}
+.ofai-settings-body { display: flex; flex: 1 1 auto; min-height: 0; overflow: hidden; }
+
+.ofai-settings-nav {
+    flex: 0 0 172px; width: 172px; min-height: 0; overflow-y: auto;
+    display: flex; flex-direction: column; gap: 2px;
+    padding: 10px 8px; border-right: 1px solid var(--ofai-line-strong); background: var(--ofai-bg-subtle);
+    box-sizing: border-box;
+}
+.ofai-settings-nav-item {
+    display: flex; align-items: center; gap: 8px; width: 100%;
+    padding: 8px 9px; border: 0; border-radius: var(--ofai-radius-lg); background: none;
+    color: var(--ofai-fg); font-family: inherit; font-size: var(--ofai-text-md); line-height: 1.3;
+    text-align: left; cursor: pointer; flex-shrink: 0;
+}
+.ofai-settings-nav-item:hover { background: var(--ofai-bg-hover); color: var(--ofai-fg); }
+.ofai-settings-nav-item.active { background: var(--ofai-bg-active); color: #fff; }
+.ofai-settings-nav-icon { flex: 0 0 16px; width: 16px; text-align: center; font-size: var(--ofai-text-md); opacity: 0.85; }
+.ofai-settings-nav-text { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; }
+.ofai-settings-nav-title { font-weight: 600; }
+/* 桌面左栏只放标题：一栏 172px，再加一行描述会把每一项撑成两行、反而更难扫。 */
+.ofai-settings-nav-desc { display: none; }
+.ofai-settings-nav-chev { display: none; }
+
+.ofai-settings-panes { flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; overflow: hidden; }
+.ofai-setting-pane {
+    display: none; flex: 1 1 auto; min-width: 0;
+    padding: 16px; overflow-y: auto; -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+}
+.ofai-setting-pane.active { display: block; }
+/* 返回键默认不显示，只有手机形态才亮（见下面的 @media） */
+.ofai-settings-back { display: none; }
+
+/* 浅色主题 */
+body.ofai-light .ofai-settings-nav { background: var(--ofai-bg-subtle); border-right-color: var(--ofai-line-strong); }
+body.ofai-light .ofai-settings-nav-item { color: #555; }
+body.ofai-light .ofai-settings-nav-item:hover { background: var(--ofai-bg-active); color: var(--ofai-fg-strong); }
+body.ofai-light .ofai-settings-nav-item.active { background: #dcdcdc; color: var(--ofai-fg-strong); }
+
+@media (max-width: 720px) {
+    /* 整屏：不吃模态那圈外边距、圆角、边框 */
+    .ofai-settings-modal.ofai-settings-mobile { padding: 0; }
+    .ofai-settings-modal.ofai-settings-mobile .ofai-settings-panel {
+        width: 100%; max-width: none; height: 100dvh; max-height: 100dvh;
+        border: 0; border-radius: 0;
+    }
+    /* 预加载骨架（veil）必须和真面板同形 —— 一上来就整屏。
+     * 用户报的是"打开设置先是一个小窗，加载完才变全屏，中间弹一下"：
+     * 骨架只挂 .ofai-settings-modal（居中、圆角、max-width 上限），真面板在手机上还多挂
+     * .ofai-settings-mobile（整屏），两边形态不一样，那一帧就是"从小窗弹成全屏"。
+     * JS 那边给骨架补了同一个类，这里再钉一条同形规则：两条一起，谁被改坏都还剩一条。 */
+    .ofai-settings-modal.ofai-settings-veil { padding: 0; align-items: stretch; justify-content: flex-start; }
+    .ofai-settings-modal.ofai-settings-veil .ofai-settings-panel {
+        width: 100%; max-width: none; height: 100dvh; max-height: 100dvh;
+        border: 0; border-radius: 0;
+    }
+    .ofai-settings-modal.ofai-settings-mobile .ofai-settings-header { padding: 10px 12px; }
+    .ofai-settings-modal.ofai-settings-mobile .ofai-settings-header h3 {
+        flex: 1 1 auto; text-align: left; font-size: var(--ofai-text-xl); margin: 0;
+    }
+    .ofai-settings-modal.ofai-settings-mobile .ofai-settings-back {
+        display: inline-flex; align-items: center; justify-content: center;
+        flex: 0 0 auto; width: 32px; height: 32px; margin-right: 6px; padding: 0 0 3px;
+        background: none; border: 0; color: var(--ofai-fg); font-size: var(--ofai-text-2xl); line-height: 1;
+        cursor: pointer;
+    }
+    .ofai-settings-modal.ofai-settings-mobile .ofai-settings-body { position: relative; }
+    /* 列表页没有"上一级"：返回键在这一态必须是空的，否则点它只会回到同一页 */
+    .ofai-settings-modal.ofai-settings-mobile:not(.ofai-drill) .ofai-settings-back { display: none; }
+
+    /* 一级页：分类列表（占满剩余高度，可滚动） */
+    .ofai-settings-modal.ofai-settings-mobile .ofai-settings-nav {
+        flex: 1 1 auto; width: 100%; border-right: 0; background: none;
+        padding: 2px 10px calc(14px + env(safe-area-inset-bottom, 0px)); gap: 0;
+    }
+    .ofai-settings-modal.ofai-settings-mobile .ofai-settings-nav-item {
+        padding: 12px 4px; border-radius: 0; font-size: var(--ofai-text-lg); gap: 12px;
+        border-bottom: 1px solid var(--ofai-line-strong);
+    }
+    /* 手机上不给 hover / 选中态上色：列表是"跳板"，当前页在二级页里 */
+    .ofai-settings-modal.ofai-settings-mobile .ofai-settings-nav-item:hover,
+    .ofai-settings-modal.ofai-settings-mobile .ofai-settings-nav-item.active {
+        background: none; color: #ddd;
+    }
+    .ofai-settings-modal.ofai-settings-mobile .ofai-settings-nav-icon {
+        flex: 0 0 22px; width: 22px; font-size: var(--ofai-text-lg);
+    }
+    .ofai-settings-modal.ofai-settings-mobile .ofai-settings-nav-desc {
+        display: block; margin-top: 3px; color: var(--ofai-fg-muted); font-size: var(--ofai-text-xs);
+    }
+    .ofai-settings-modal.ofai-settings-mobile .ofai-settings-nav-chev {
+        display: block; flex: 0 0 auto; color: var(--ofai-fg-muted); font-size: var(--ofai-text-2xl);
+    }
+
+    /* 二级页：列表让位、内容占满 */
+    .ofai-settings-modal.ofai-settings-mobile .ofai-settings-panes { display: none; }
+    .ofai-settings-modal.ofai-settings-mobile.ofai-drill .ofai-settings-nav { display: none; }
+    .ofai-settings-modal.ofai-settings-mobile.ofai-drill .ofai-settings-panes { display: flex; }
+    .ofai-settings-modal.ofai-settings-mobile .ofai-setting-pane {
+        padding: 12px 14px calc(22px + env(safe-area-inset-bottom, 0px));
+    }
+    /* 手机上行内控件别被固定像素宽度顶出去 */
+    .ofai-settings-modal.ofai-settings-mobile .ofai-setting-select,
+    .ofai-settings-modal.ofai-settings-mobile .ofai-setting-input { max-width: 52vw; }
+}
+body.ofai-light .ofai-settings-modal.ofai-settings-mobile .ofai-settings-nav-item { border-bottom-color: var(--ofai-line); }
+
+/* ── 「模板里能用的名字」：参阅表，默认折起来 ────────────────────────────────
+   summary 做成一个小按钮（不是列表项），展开后表格照旧走 .ofai-ejs-guide-* 那一套。 */
+.ofai-ejs-fold { margin-top: 8px; }
+.ofai-ejs-fold > summary {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 4px 10px; border: 1px solid var(--ofai-line-strong); border-radius: var(--ofai-radius-lg);
+    background: #202020; color: var(--ofai-fg); font-size: var(--ofai-text-md); cursor: pointer;
+    list-style: none; user-select: none;
+}
+.ofai-ejs-fold > summary::-webkit-details-marker { display: none; }
+.ofai-ejs-fold > summary::before { content: '▸'; font-size: var(--ofai-text-xs); color: var(--ofai-fg-muted); }
+.ofai-ejs-fold[open] > summary::before { content: '▾'; }
+.ofai-ejs-fold > summary:hover { background: var(--ofai-bg-inset); color: #fff; }
+.ofai-ejs-fold[open] > summary { margin-bottom: 10px; }
+body.ofai-light .ofai-ejs-fold > summary { background: #f5f5f5; border-color: #ddd; color: #444; }
+body.ofai-light .ofai-ejs-fold > summary:hover { background: #ebebeb; color: var(--ofai-fg-strong); }
+
+
+/* ══════════════════════════════════════════════════════════════════════════════
+   设计系统层（追加于 2026-11-20）
+   ─ 语义对齐 GitHub Primer（中性灰 + 1px 弱边框 + 6px 圆角 + 12/13px 正文），
+     强调色保留本插件原有的绿色。
+   ─ 变量优先：新代码只写变量，不写 hex；旧规则已批量换过一遍（见 tokenize_css.mjs）。
+   ══════════════════════════════════════════════════════════════════════════════ */
+body {
+    /* 面 */
+    --ofai-bg: #1a1a1a;
+    --ofai-bg-subtle: #171717;
+    --ofai-bg-inset: #2a2a2a;
+    --ofai-bg-hover: #242424;
+    --ofai-bg-active: #2f2f2f;
+    --ofai-bg-pressed: #383838;
+    --ofai-bg-elevated: #262626;
+    /* 字 */
+    --ofai-fg: #e0e0e0;
+    --ofai-fg-strong: #fff;
+    --ofai-fg-muted: #999;
+    --ofai-fg-subtle: #777;
+    /* 字体：只用系统字体栈 —— 不打包字体、不引远程字体，离线可用，也没有再分发授权问题。
+       中文名显式写出，否则不同系统会挑到不同中文字体，字重和行高表现不一致。 */
+    --ofai-font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue",
+        "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+    --ofai-font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas,
+        "Cascadia Mono", "Liberation Mono", monospace;
+    /* 线：三档，全部用前景色 alpha，深浅主题各自成立 */
+    --ofai-line: rgba(255, 255, 255, .10);
+    --ofai-line-strong: rgba(255, 255, 255, .14);
+    --ofai-line-faint: rgba(255, 255, 255, .06);
+    /* sticky 头部的下边线必须**不透明**（分隔线规范第 8 条）：
+       半透明的线压在滚动内容上，会把下面的字透出来。这里放的是 strong 那一档
+       合在面板底色上的实色（#1a1a1a 上 14% 白 → #3a3a3a），两处保持同一档。 */
+    --ofai-line-strong-solid: #3a3a3a;
+    /* 语义色 */
+    --ofai-accent: #4caf50;
+    --ofai-accent-hover: #43a047;
+    --ofai-accent-fg: #fff;
+    --ofai-danger: #f44336;
+    --ofai-danger-soft: rgba(244, 67, 54, .12);
+    --ofai-warn: #e0a030;
+    --ofai-focus: rgba(76, 175, 80, .55);
+    --ofai-ring: 0 0 0 2px var(--ofai-bg), 0 0 0 4px var(--ofai-focus);
+    /* 字阶 */
+    --ofai-text-2xs: 10px;
+    --ofai-text-xs: 11px;
+    --ofai-text-sm: 12px;
+    --ofai-text-md: 13px;
+    --ofai-text-lg: 15px;
+    --ofai-text-xl: 16px;
+    --ofai-text-2xl: 18px;
+    --ofai-text-3xl: 17px;   /* 设置面板的节标题专用，别再往上加档 */
+    /* 间距（4 的倍数，主间距用 8 的倍数） */
+    --ofai-space-1: 4px;
+    --ofai-space-2: 8px;
+    --ofai-space-3: 12px;
+    --ofai-space-4: 16px;
+    --ofai-space-5: 20px;
+    --ofai-space-6: 24px;
+    /* 圆角阶梯 */
+    --ofai-radius-sm: 4px;
+    --ofai-radius-md: 6px;
+    --ofai-radius-lg: 8px;
+    --ofai-radius-xl: 12px;
+    --ofai-radius-2xl: 16px;         /* 容器级圆角（浮层面板/头）：规范建议 16，控件仍用 md/lg */
+    --ofai-radius-full: 999px;
+    /* 控件 */
+    --ofai-control-h-sm: 24px;
+    --ofai-control-h: 28px;
+    --ofai-control-h-lg: 32px;
+    /* 阴影 */
+    --ofai-shadow-1: 0 1px 2px rgba(0, 0, 0, .40);
+    --ofai-shadow-2: 0 6px 16px rgba(0, 0, 0, .45);
+    --ofai-dur: .15s;
+    --ofai-ease: ease-out;
+    /* ── 动效（2026-11-29 新增）─────────────────────────────────────────────
+       曲线取 Material 3 的标准缓动：进出同一根曲线，长距离位移不发飘。
+       ⚠️ 另起名不用 --ofai-ease：那条全站在用，改它会牵连所有组件的观感。 */
+    --ofai-dur-fast: .12s;
+    --ofai-dur-slow: .24s;
+    --ofai-ease-std: cubic-bezier(.2, 0, 0, 1);
+    /* ── 浮层与滚动条（2026-11-29 新增，供共用浮层外壳与标签栏使用）── */
+    --ofai-scrim: rgba(0, 0, 0, .42);       /* 旧值：手机端抽屉的压暗 */
+    --ofai-scrim-strong: rgba(0, 0, 0, .55);  /* 桌面端：背后还加了虚化，压得更实一点 */
+    --ofai-shadow-up: 0 -8px 28px rgba(0, 0, 0, .40);  /* 贴上沿的投影（旧值，手机端在用）*/
+    --ofai-accent-soft: rgba(76, 175, 80, .14);
+    --ofai-scroll-thumb: rgba(255, 255, 255, .18);
+    --ofai-scroll-thumb-hover: rgba(255, 255, 255, .30);
+    --ofai-scroll-track: transparent;
+    /* 阴影第 3、4 级：照 Radix 六级的取法（0 0 0 1px ring + 环境影 + 直投影），
+       本项目只留到 4 级 —— 第 3 级给浮层面板，第 4 级留给插件自己的模态 */
+    --ofai-shadow-3: 0 0 0 1px rgba(255, 255, 255, .07), 0 8px 32px rgba(0, 0, 0, .45), 0 12px 40px -16px rgba(0, 0, 0, .55);
+    --ofai-shadow-4: 0 0 0 1px rgba(255, 255, 255, .09), 0 16px 60px rgba(0, 0, 0, .55), 0 16px 36px -20px rgba(0, 0, 0, .65);
+}
+
+body.ofai-light {
+    --ofai-bg: #fff;
+    --ofai-bg-subtle: #f3f3f3;
+    --ofai-bg-inset: #f7f7f7;
+    --ofai-bg-hover: #f0f0f0;
+    --ofai-bg-active: #e8e8e8;
+    --ofai-bg-pressed: #dedede;
+    --ofai-bg-elevated: #fff;
+    --ofai-fg: #333;
+    --ofai-fg-strong: #111;
+    --ofai-fg-muted: #666;
+    --ofai-fg-subtle: #767676;
+    --ofai-line: rgba(0, 0, 0, .10);
+    --ofai-line-strong: rgba(0, 0, 0, .14);
+    --ofai-line-faint: rgba(0, 0, 0, .06);
+    /* 同深色档：#fff 上 14% 黑 → #dbdbdb（不透明，理由同上） */
+    --ofai-line-strong-solid: #dbdbdb;
+    /* 浅底上 #4caf50 只有 2.6:1，降到深一档保可读 */
+    --ofai-accent: #2e7d32;
+    --ofai-accent-hover: #276b2b;
+    --ofai-focus: rgba(46, 125, 50, .45);
+    --ofai-shadow-1: 0 1px 2px rgba(0, 0, 0, .10);
+    --ofai-shadow-2: 0 6px 16px rgba(0, 0, 0, .14);
+    /* 浅色档的浮层 token：压暗更轻（浅底上重了会脏）、滚动条用黑色 alpha */
+    --ofai-scrim: rgba(0, 0, 0, .18);
+    --ofai-scrim-strong: rgba(24, 24, 28, .28);
+    --ofai-shadow-up: 0 -8px 28px rgba(0, 0, 0, .08);
+    --ofai-accent-soft: rgba(46, 125, 50, .10);
+    --ofai-scroll-thumb: rgba(0, 0, 0, .16);
+    --ofai-scroll-thumb-hover: rgba(0, 0, 0, .28);
+    --ofai-scroll-track: transparent;
+    --ofai-shadow-3: 0 0 0 1px rgba(0, 0, 0, .07), 0 8px 32px rgba(0, 0, 0, .10), 0 12px 40px -16px rgba(0, 0, 0, .12);
+    --ofai-shadow-4: 0 0 0 1px rgba(0, 0, 0, .08), 0 16px 60px rgba(0, 0, 0, .14), 0 16px 36px -20px rgba(0, 0, 0, .16);
+}
+/* ══════════════════════════════════════════════════════════════════════════
+   子 Agent 列表页（标题栏那颗按钮点开的就是这一页）
+
+   一个 pane 里摊开所有子 agent，一行一个：状态点 / 标题+副标题 / tok+时长 / ›。
+   形状照 DeepSeek harness 的会话列表，用户口径是"点按钮后打开图里这样的内容"。
+
+   注意：这个 pane 的内容区带 .ofai-agent-overlay-conv —— 那是给聊天气泡用的
+   flex 居中 + 大间距（align-items:center; gap:space-5）。不盖掉的话每一行都会被
+   压成气泡宽度、行间还空出一大截。
+   ══════════════════════════════════════════════════════════════════════════ */
+.ofai-agent-overlay-conv.ofai-agent-list {
+    align-items: stretch;
+    gap: 0;
+    padding: 6px 6px 10px;
+}
+.ofai-agents-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 10px;
+    border-radius: 10px;
+    cursor: pointer;
+    outline: none;
+}
+.ofai-agents-row:hover { background: var(--ofai-bg-hover); }
+/* 行与行之间一条 1px 细线（dockview 那套"尺寸纪律"的延伸：列表靠分隔线成行，不靠空隙）。
+   最后一行不画，免得和面板底边叠成两像素。 */
+.ofai-agents-row + .ofai-agents-row { box-shadow: inset 0 1px 0 var(--ofai-line); }
+.ofai-agents-row:focus-visible {
+    background: var(--ofai-bg-hover);
+    box-shadow: inset 0 0 0 2px var(--ofai-accent);
+}
+.ofai-agents-dot {
+    flex: 0 0 auto;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--ofai-fg-muted);
+    opacity: .55;
+}
+/* 在跑的点是亮的并带一圈光晕（和 harness 里那些绿点一个意思）；结束的点只留一点灰。 */
+.ofai-agents-row.is-running .ofai-agents-dot {
+    background: #3fb950;
+    opacity: 1;
+    box-shadow: 0 0 0 3px rgba(63, 185, 80, .18);
+}
+.ofai-agents-row.is-failed .ofai-agents-dot { background: #d9534f; opacity: 1; }
+.ofai-agents-row.is-cancelled .ofai-agents-dot,
+.ofai-agents-row.is-interrupted .ofai-agents-dot { background: #d0a13a; opacity: 1; }
+.ofai-agents-row-main { flex: 1 1 auto; min-width: 0; }
+.ofai-agents-row-title {
+    font-size: var(--ofai-text-sm);
+    color: var(--ofai-fg);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.ofai-agents-row-sub {
+    margin-top: 2px;
+    font-size: var(--ofai-text-xs);
+    color: var(--ofai-fg-muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.ofai-agents-row-num {
+    flex: 0 0 auto;
+    text-align: right;
+    font-size: var(--ofai-text-2xs);
+    color: var(--ofai-fg-muted);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.5;
+    white-space: nowrap;
+}
+.ofai-agents-row-chev {
+    flex: 0 0 auto;
+    width: 12px;
+    text-align: center;
+    color: var(--ofai-fg-muted);
+    font-size: 15px;
+    line-height: 1;
+    opacity: .6;
+}
+.ofai-agents-row:hover .ofai-agents-row-chev { opacity: 1; color: var(--ofai-accent); }
+.ofai-agents-empty {
+    padding: 26px 14px;
+    text-align: center;
+    font-size: var(--ofai-text-xs);
+    color: var(--ofai-fg-muted);
+}
+/* 列表页把「共 N 个 · M 个在跑」露出来。
+   别的 pane 里 meta 是隐藏的（一行头放不下"类型 · 状态 · 编号"那么多字），
+   列表页正好缺一个"一共几个"的交代，这里补上。 */
+.ofai-tab-pane[data-ofai-pane-id="agent:__list__"] .ofai-agent-overlay-meta {
+    display: inline;
+    flex: 0 0 auto;
+    font-size: var(--ofai-text-2xs);
+    color: var(--ofai-fg-muted);
+    white-space: nowrap;
+}

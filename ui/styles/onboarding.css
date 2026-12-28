@@ -1,0 +1,88 @@
+/* ── 首次安装引导（ui/onboarding.js）与关于页的引导态 ───────────────────
+ * 与 ui/about.js 的「关于」共用同一套面板、标题、状态卡、圆角、颜色令牌；
+ * 第一页只额外加配置项排版，最后一页原样复用完整关于内容。 */
+.ofai-onboard-panel {
+    width: min(860px, 100%); height: auto; max-height: min(800px, calc(100dvh - 40px));
+    display: flex; flex-direction: column; min-height: 0;
+    background: var(--ofai-bg, #1e1e1e); border: 1px solid var(--ofai-line-strong);
+    border-radius: var(--ofai-radius-xl); box-shadow: 0 18px 48px rgba(0, 0, 0, 0.6);
+    overflow: hidden;
+}
+.ofai-ob-head { padding: 14px 18px; }
+.ofai-ob-kicker {
+    display: inline-flex; align-items: center; margin-left: 3px; padding: 1px 7px; border-radius: 999px;
+    background: var(--ofai-accent-soft); color: var(--ofai-accent); font-size: 10px; font-weight: 650;
+    line-height: 1.6; vertical-align: 2px;
+}
+.ofai-ob-next, .ofai-ob-final {
+    display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+    min-height: 32px; padding: 6px 12px; border-radius: 10px; font: inherit;
+    border: 1px solid color-mix(in srgb, var(--ofai-accent) 46%, var(--ofai-line-strong));
+    background: var(--ofai-accent-soft); color: var(--ofai-accent); font-size: var(--ofai-text-sm); font-weight: 650;
+    transition: background .15s, border-color .15s, transform .12s;
+}
+.ofai-ob-next:hover, .ofai-ob-final:hover { border-color: var(--ofai-accent); background: color-mix(in srgb, var(--ofai-accent) 20%, transparent); }
+.ofai-ob-next:active, .ofai-ob-final:active { transform: translateY(1px); }
+.ofai-ob-next:disabled, .ofai-ob-final:disabled { opacity: .62; cursor: progress; transform: none; }
+.ofai-ob-next svg { flex: 0 0 auto; }
+.ofai-ob-body { padding: 15px 18px 17px; }
+.ofai-ob-intro {
+    display: flex; align-items: flex-start; gap: 11px; padding: 11px 12px; margin-bottom: 12px;
+    border: 1px solid color-mix(in srgb, var(--ofai-accent) 25%, var(--ofai-line));
+    border-radius: 13px;
+    background: linear-gradient(120deg, color-mix(in srgb, var(--ofai-accent) 10%, var(--ofai-bg-inset)), var(--ofai-bg-inset));
+}
+.ofai-ob-intro-ico {
+    width: 34px; height: 34px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center;
+    flex: 0 0 auto; color: var(--ofai-accent); background: var(--ofai-accent-soft);
+}
+.ofai-ob-intro-copy { min-width: 0; }
+.ofai-ob-intro-title { font-size: var(--ofai-text-md, 15px); font-weight: 700; color: var(--ofai-fg); line-height: 1.5; }
+.ofai-ob-intro-desc { margin-top: 2px; font-size: var(--ofai-text-2xs); color: var(--ofai-fg-muted); line-height: 1.6; }
+.ofai-ob-grid { gap: 9px; }
+.ofai-ob-item { align-items: flex-start; padding: 12px; gap: 10px; }
+.ofai-ob-item.is-muted { --ab-c: var(--ofai-fg-muted); --ab-soft: var(--ofai-bg-active); }
+.ofai-ob-item-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; }
+.ofai-ob-item-copy { flex: 1 1 auto; min-width: 0; }
+.ofai-ob-item-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.ofai-ob-item-hint { margin-top: 4px; line-height: 1.55; }
+.ofai-ob-control { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; justify-content: flex-end; }
+.ofai-ob-select {
+    width: 200px; max-width: 100%; min-width: 0; height: 34px; padding: 5px 9px;
+    font: inherit; font-size: var(--ofai-text-sm); text-overflow: ellipsis;
+}
+.ofai-ob-ctx { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.ofai-ob-ctx-input { width: 132px; max-width: 100%; height: 34px; padding: 5px 8px; font: inherit; font-size: var(--ofai-text-sm); }
+.ofai-ob-unit { font-size: var(--ofai-text-2xs); color: var(--ofai-fg-muted); white-space: nowrap; }
+.ofai-ob-roam { border: 0; padding: 0; flex: 0 0 auto; }
+.ofai-ob-roam:focus-visible { outline: 2px solid var(--ofai-accent); outline-offset: 3px; }
+.ofai-ob-key { width: 264px; max-width: 100%; height: 34px; padding: 5px 10px; font-size: var(--ofai-text-sm); }
+.ofai-ob-foot {
+    display: flex; align-items: center; gap: 7px; margin-top: 12px; padding-top: 11px;
+    border-top: 1px solid var(--ofai-line); color: var(--ofai-fg-muted); font-size: var(--ofai-text-2xs); line-height: 1.55;
+}
+.ofai-ob-foot-ico { color: var(--ofai-accent); display: inline-flex; flex: 0 0 auto; }
+
+/* 引导最后一页里的提示词模板联动提醒：沿用关于页暖色提示条，但正文三句话完整给出。 */
+.ofai-ob-ejs { border-color: rgba(224, 160, 48, .42); background: rgba(224, 160, 48, .10); padding: 10px 12px; margin-bottom: 11px; }
+.ofai-ob-ejs-copy { min-width: 0; }
+.ofai-ob-ejs-detail { white-space: pre-line; color: var(--ofai-fg); opacity: .86; font-size: var(--ofai-text-2xs); }
+
+@media (max-width: 720px) {
+    .ofai-ob-item-row { align-items: stretch; flex-direction: column; gap: 8px; }
+    .ofai-ob-control { justify-content: flex-start; width: 100%; }
+    .ofai-ob-select, .ofai-ob-key { width: 100%; max-width: none; }
+    .ofai-ob-ctx { width: 100%; }
+    .ofai-ob-ctx-input { flex: 1 1 auto; width: auto; min-width: 0; }
+}
+.ofai-sm-modal.ofai-sm-mobile .ofai-onboard-panel {
+    width: 100%; max-height: none; height: 100%; border-radius: 0; border: 0;
+}
+@media (pointer: coarse) {
+    .ofai-ob-next, .ofai-ob-final { min-height: 38px; padding: 7px 13px; }
+    .ofai-ob-select, .ofai-ob-ctx-input, .ofai-ob-key { min-height: 38px; }
+    .ofai-ob-body { padding-bottom: max(20px, env(safe-area-inset-bottom, 0px)); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .ofai-ob-next, .ofai-ob-final { transition: none; }
+}

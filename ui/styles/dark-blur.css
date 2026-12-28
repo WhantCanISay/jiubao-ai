@@ -1,0 +1,113 @@
+/* dark-blur.css — 深色模式的“压暗”统一改成模糊。
+ *
+ * 只在 body.ofai-dark 下生效：浅色仍保留原来的 rgba 黑幕；深色不再先加一层黑，
+ * 而是由浏览器合成层直接模糊背后的界面。v1.1 的范围包括手机与电脑：会话管理器／关于、
+ * 设置（含骨架和二级覆盖）、确认／差异、引用快照、路径跳转预览、文本附件、脚本 dialog
+ * 的 ::backdrop，以及共用浮层外壳的 agent／文件预览 scrim。
+ *
+ * 性能取向：全部用 CSS backdrop-filter（GPU/Skia 原生快速可分离近似），不跑 JS 像素
+ * 卷积，也不用 SVG 高斯。管理器抽屉拖动时直接改 blur 半径，不再改任何模糊层 opacity。
+ * 模糊画在覆盖层的独立 ::before 合成层：上层内容保持清晰，层本身始终 opacity:1。
+ */
+
+body.ofai-dark {
+    /* 管理器拖动全程：--ofai-sm-veil 仍是 JS 已维护的 0→0.55；半径也线性 0→6px。
+       0.55 × 10.90909 ≈ 6。v72 的固定12px+opacity 层在满开时过糊；改成直接半径后
+       最多6px，是原来的一半，往回收时真正由糊变清，不再只是把一层糊淡掉。 */
+    --ofai-sm-blur-per-veil: 10.90909px;
+    --ofai-dark-overlay-blur: 6px;
+    /* 共用浮层 scrim 的深色 token 也不再带黑色；只留下面的背景模糊。 */
+    --ofai-scrim: transparent;
+    --ofai-scrim-strong: transparent;
+}
+
+/* ── 会话管理器／关于：桌面静态、手机拖动，都直接改 backdrop-filter ─────────── */
+body.ofai-dark .ofai-sm-modal {
+    background: transparent !important;
+    transition: opacity 150ms ease-out, visibility 0s linear 150ms;
+}
+body.ofai-dark .ofai-sm-modal::before {
+    content: '';
+    display: block;
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    opacity: 1;
+    -webkit-backdrop-filter: blur(0px);
+    backdrop-filter: blur(0px);
+    transition: -webkit-backdrop-filter 180ms ease-out, backdrop-filter 180ms ease-out;
+}
+body.ofai-dark .ofai-sm-modal.on::before {
+    -webkit-backdrop-filter: blur(calc(var(--ofai-sm-veil, 0.55) * var(--ofai-sm-blur-per-veil)));
+    backdrop-filter: blur(calc(var(--ofai-sm-veil, 0.55) * var(--ofai-sm-blur-per-veil)));
+}
+body.ofai-dark .ofai-sm-modal.on.ofai-sm-offstage {
+    background: transparent !important;
+}
+body.ofai-dark .ofai-sm-modal.on.ofai-sm-offstage::before {
+    -webkit-backdrop-filter: blur(0px);
+    backdrop-filter: blur(0px);
+    visibility: hidden;
+}
+/* 手指按住拖动：位置与半径逐帧跟手，不能有180ms过渡。onEnd 摘掉后回弹/关闭重新缓变。 */
+body.ofai-dark .ofai-sm-modal.ofai-sm-live::before,
+body.ofai-dark .ofai-sm-modal.ofai-sm-live.on::before { transition: none !important; }
+body.ofai-dark .ofai-sm-modal > .ofai-sm-panel { position: relative; z-index: 1; }
+
+/* ── 其余全屏/区域内模态：同样把 rgba(0,0,0,α) 压暗换为6px原生模糊 ─────────── */
+body.ofai-dark .ofai-settings-modal,
+body.ofai-dark .ofai-confirm-modal:not(dialog),
+body.ofai-dark .ofai-diff-modal,
+body.ofai-dark .ofai-quote-modal,
+body.ofai-dark .ofai-jump-modal,
+body.ofai-dark .ofai-text-attach {
+    background: transparent !important;
+}
+body.ofai-dark .ofai-settings-modal::before,
+body.ofai-dark .ofai-confirm-modal:not(dialog)::before,
+body.ofai-dark .ofai-diff-modal::before,
+body.ofai-dark .ofai-quote-modal::before,
+body.ofai-dark .ofai-jump-modal::before,
+body.ofai-dark .ofai-text-attach::before {
+    content: '';
+    display: block;
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background: transparent;
+    opacity: 1;
+    -webkit-backdrop-filter: blur(var(--ofai-dark-overlay-blur));
+    backdrop-filter: blur(var(--ofai-dark-overlay-blur));
+}
+
+/* 脚本确认／运行管理器是原生 <dialog>：全屏区域是 ::backdrop，不在 dialog 盒子里。 */
+body.ofai-dark dialog.ofai-script-dlg::backdrop {
+    background: transparent !important;
+    -webkit-backdrop-filter: blur(var(--ofai-dark-overlay-blur));
+    backdrop-filter: blur(var(--ofai-dark-overlay-blur));
+}
+
+/* 子 Agent／文件预览共用外壳：原来桌面已有2px+黑色 scrim，现在深色去掉黑色并增至6px。
+ * .ofai-open / popout 的显示隐藏逻辑不动；只有真的露出 scrim 的形态才产生模糊。 */
+body.ofai-dark .ofai-agent-overlay .ofai-agent-overlay-scrim {
+    background: transparent !important;
+}
+body.ofai-dark .ofai-agent-overlay .ofai-agent-overlay-scrim::before {
+    content: '';
+    display: block;
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background: transparent;
+    opacity: 1;
+    -webkit-backdrop-filter: blur(var(--ofai-dark-overlay-blur)) saturate(1.1);
+    backdrop-filter: blur(var(--ofai-dark-overlay-blur)) saturate(1.1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    body.ofai-dark .ofai-sm-modal::before,
+    body.ofai-dark .ofai-sm-modal.on::before { transition: none !important; }
+}

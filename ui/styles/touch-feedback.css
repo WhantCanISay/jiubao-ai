@@ -1,0 +1,41 @@
+/* touch-feedback.css — 触屏只保留真实的按压/选中反馈，不留桌面 :hover 的“残影”。
+ *
+ * Chrome/Safari 触摸点按后会暂时命中 :hover，直到下一次点别处才释放。桌面鼠标悬停
+ * 才有的边框、底色在手机上看起来就像按钮“点了一下就一直被选中”。这里仅针对主输入
+ * 为粗指针/无悬浮的设备，把会话管理器顶栏图标、底栏设置及相近的小按钮还原到各自
+ * 静态外观；桌面鼠标 :hover 完全不变。可见焦点由 :focus-visible/真实选中态负责。
+ */
+@media (hover: none), (pointer: coarse) {
+    /* 顶栏：搜索 / 刷新 / 排序 / 新建工作区 / 多选图标。基准是透明边框、muted 图标、无底。 */
+    .ofai-sm-modal .ofai-sm-ibtn:hover {
+        border-color: transparent;
+        color: var(--ofai-fg-muted);
+        background: none;
+    }
+    /* 多选底栏的导出/删除图标：基准有常驻细边，不是悬浮才出现的强调绿边。 */
+    .ofai-sm-modal .ofai-sm-foot-ibtn:hover {
+        border-color: var(--ofai-line-strong);
+        color: var(--ofai-fg-muted);
+        background: none;
+    }
+    /* 会话管理器底部的「设置」：保持常驻边框与原文字颜色，不粘 hover 的强调色。 */
+    .ofai-sm-modal .ofai-sm-foot-btn:hover {
+        border-color: var(--ofai-line-strong);
+        color: inherit;
+    }
+    /* 关于/辅助小按钮同样没有鼠标悬停态。 */
+    .ofai-sm-modal .ofai-sm-close:hover {
+        border-color: #444;
+        color: var(--ofai-fg-muted);
+    }
+    .ofai-sm-askbox .ofai-sm-askbtn:hover { border-color: var(--ofai-line-strong); }
+}
+
+/* 横向抽屉已认领手指直到抬手：禁选字/长按菜单，防止左右折返时碰到列表却变成选择或滚动。 */
+body.ofai-sm-dragging,
+body.ofai-sm-dragging * {
+    -webkit-user-select: none !important;
+    user-select: none !important;
+    -webkit-touch-callout: none !important;
+}
+body.ofai-sm-dragging .ofai-sm-modal { overscroll-behavior: none; }

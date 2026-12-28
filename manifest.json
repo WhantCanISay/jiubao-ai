@@ -1,0 +1,13 @@
+{
+    "display_name": "酒保",
+    "loading_order": 200,
+    "js": "src/index.js",
+    "css": "ui/styles.css",
+    "author": "WhantCanISay",
+    "license": "AGPL-3.0-only",
+  "version": "1.0.0",
+    "homePage": "https://github.com/WhantCanISay/jiubao-ai",
+    "hooks": {
+        "activate": "activate"
+    }
+}

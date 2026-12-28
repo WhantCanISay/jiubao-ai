@@ -1,0 +1,60 @@
+/* 原 .ofai-code 是「一个框 + 左上语言名」：内层 pre 不应再自带外边距/边框/底色。
+ * system.css 的通用 .ofai-msg-body pre 后来把内层盖成了第二张盒子，凭空多出上下约17px与内框；
+ * 这里只把原有 .ofai-code 内层还原成 shell.css 原本写的紧凑间距，不新增标题栏或额外配色。 */
+.ofai-code { position: relative; }
+.ofai-msg-body .ofai-code > pre {
+    margin: 0;
+    padding: 8px 10px 10px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+}
+body.ofai-light .ofai-msg-body .ofai-code > pre { background: transparent; border: 0; }
+
+/* 旧外观上唯一的新元素：右上角透明底小图标。 */
+.ofai-code > .ofai-code-copy {
+    position: absolute;
+    z-index: 2;
+    top: 2px;
+    right: 4px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: 24px;
+    height: 24px;
+    margin: 0;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--ofai-fg-subtle, var(--ofai-fg-muted, #8a8a8a));
+    font: inherit;
+    line-height: 1;
+    opacity: 0.82;
+    cursor: pointer;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+    transition: color 0.12s ease, background-color 0.12s ease, opacity 0.12s ease;
+}
+.ofai-code-copy-ico { display: inline-flex; align-items: center; justify-content: center; }
+.ofai-code-copy-ico svg { display: block; }
+.ofai-code > .ofai-code-copy:active:not(:disabled) { transform: translateY(1px); }
+.ofai-code > .ofai-code-copy:focus-visible { outline: 2px solid var(--ofai-accent, #4caf50); outline-offset: 1px; opacity: 1; }
+.ofai-code > .ofai-code-copy:disabled { opacity: 0.34; cursor: default; }
+.ofai-code > .ofai-code-copy.is-done { color: var(--ofai-accent, #4caf50); background: var(--ofai-accent-soft, rgba(76, 175, 80, 0.12)); opacity: 1; }
+.ofai-code > .ofai-code-copy.is-failed { color: var(--ofai-danger, #f44336); opacity: 1; }
+@media (hover: hover) and (pointer: fine) {
+    .ofai-code > .ofai-code-copy:hover:not(:disabled):not(.is-done):not(.is-failed) {
+        color: var(--ofai-fg, #dcdcd2);
+        background: var(--ofai-bg-hover, rgba(255, 255, 255, 0.08));
+        opacity: 1;
+    }
+}
+@media (pointer: coarse) {
+    .ofai-code > .ofai-code-copy { top: 1px; right: 3px; width: 28px; height: 28px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .ofai-code > .ofai-code-copy { transition: none; }
+}

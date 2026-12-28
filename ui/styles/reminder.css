@@ -1,0 +1,45 @@
+/* ── 酒保自己的消息提醒（ui/reminders.js）────────────────────────────
+ * 只有酒馆原生 toast 的实际矩形被酒保自己的界面挡住时，才把它收起来并在这里显示。
+ * 原生位置可见就保留原生 toast；绝不接管酒馆或其他插件主动发的提醒。
+ * 层最高：侧栏、整屏会话管理器、设置/确认/关于模态、引导页之上都能看见。
+ * v2.5.74：容器仍不拦截任何东西，但实际横幅本身可点击/划走；空白处照常穿透。 */
+.ofai-own-reminders {
+    position: fixed; z-index: 2147483646; top: max(12px, env(safe-area-inset-top, 0px));
+    left: 50%; transform: translateX(-50%); width: min(560px, calc(100vw - 24px));
+    display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none;
+}
+.ofai-own-reminder {
+    --rem-c: var(--ofai-accent); --rem-soft: var(--ofai-accent-soft);
+    display: flex; align-items: flex-start; gap: 9px; max-width: 100%; box-sizing: border-box;
+    padding: 10px 14px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--rem-c) 46%, var(--ofai-line-strong));
+    background: var(--ofai-bg); color: var(--ofai-fg);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, .42), 0 1px 0 rgba(255, 255, 255, .04) inset;
+    font-family: var(--ofai-font, inherit); font-size: var(--ofai-text-sm); line-height: 1.55;
+    pointer-events: auto; cursor: pointer; touch-action: none;
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent; transform-origin: 50% 0;
+    opacity: 0; transform: translateY(-8px) scale(.985);
+    transition: opacity .16s ease-out, transform .18s ease-out;
+}
+.ofai-own-reminder.on { opacity: 1; transform: none; }
+.ofai-own-reminder.is-dragging { transition: none; cursor: grabbing; }
+.ofai-own-reminder.is-leaving { opacity: 0; transform: translateY(-6px) scale(.985); pointer-events: none; cursor: default; }
+.ofai-own-reminder.is-error { --rem-c: #ef7a72; --rem-soft: rgba(239, 122, 114, .14); }
+.ofai-own-reminder.is-warning { --rem-c: var(--ofai-warn); --rem-soft: rgba(224, 160, 48, .14); }
+.ofai-own-reminder.is-info { --rem-c: var(--ofai-accent); --rem-soft: var(--ofai-accent-soft); }
+.ofai-own-reminder-ico {
+    width: 24px; height: 24px; border-radius: 8px; flex: 0 0 auto; display: inline-flex;
+    align-items: center; justify-content: center; color: var(--rem-c); background: var(--rem-soft); margin-top: 1px;
+}
+.ofai-own-reminder-text {
+    min-width: 0; max-width: 100%; padding-top: 2px;
+    /* 每个语义行是独立块；只有该行在窄屏仍超出时才在任意处兜底。
+       不会把整条通知揉成一段后靠浏览器随机折行。 */
+    overflow-wrap: anywhere; word-break: break-word;
+    line-height: 1.62;
+}
+.ofai-own-reminder-line { display: block; min-width: 0; max-width: 100%; }
+.ofai-own-reminder-line.is-title { font-weight: 650; margin-bottom: 3px; }
+@media (prefers-reduced-motion: reduce) {
+    .ofai-own-reminder { transition: none; transform: none; }
+}

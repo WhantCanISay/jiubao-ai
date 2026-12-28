@@ -1,0 +1,411 @@
+/* ══ 设置面板 · 静默版（2026-12-19，首发可用性改版）══════════════════════════
+   设计取舍：默认界面只回答“这是什么、现在什么状态”。文字说明不删除，收进 ⓘ；
+   用图标、留白、分组与语义标签传递层级，降低第一次打开的阅读负担。 */
+
+/* ── 窗口骨架：更宽、更透气，标题只留「设置」+ 已保存勾 ───────────────────── */
+.ofai-settings-panel { width: min(94%, 980px); }
+@media (min-width: 721px) {
+    .ofai-settings-panel { height: min(800px, calc(100dvh - 48px)); max-height: none; }
+}
+.ofai-settings-modal .ofai-settings-header {
+    padding: 18px 24px; border-bottom: 1px solid var(--ofai-line);
+    background: transparent;
+}
+.ofai-settings-modal .ofai-settings-title { align-items: center; gap: 10px; }
+.ofai-settings-modal .ofai-settings-title-main {
+    font-size: 24px; font-weight: 600; letter-spacing: .01em; color: var(--ofai-fg-strong);
+}
+.ofai-settings-autosave {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 22px; height: 22px; border-radius: 50%;
+    background: rgba(76, 175, 80, .14); color: #4c9c61; opacity: .9;
+}
+.ofai-settings-modal .ofai-settings-close {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%;
+    background: transparent; color: var(--ofai-fg-muted); cursor: pointer;
+    transition: background .15s ease, color .15s ease;
+}
+.ofai-settings-modal .ofai-settings-close:hover { background: var(--ofai-bg-hover); color: var(--ofai-fg); }
+
+/* ── 左栏：图标是主角，选中只点亮这一项 ──────────────────────────────────── */
+.ofai-settings-modal .ofai-settings-nav {
+    flex: 0 0 216px; width: 216px; gap: 6px; padding: 18px 12px;
+    background: var(--ofai-bg-subtle); border-right: 1px solid var(--ofai-line);
+}
+.ofai-settings-modal .ofai-settings-nav-item {
+    min-height: 44px; padding: 6px 10px; gap: 12px; border-radius: 12px;
+    color: var(--ofai-fg-muted); font-size: 14px; font-weight: 500;
+    transition: background .15s ease, color .15s ease;
+}
+.ofai-settings-modal .ofai-settings-nav-item:hover { background: var(--ofai-bg-hover); color: var(--ofai-fg); }
+.ofai-settings-modal .ofai-settings-nav-icon {
+    flex: 0 0 32px; width: 32px; height: 32px; opacity: 1;
+    display: inline-flex; align-items: center; justify-content: center;
+    border-radius: 10px; background: var(--ofai-bg-hover); color: var(--ofai-fg-muted);
+    transition: background .15s ease, color .15s ease;
+}
+.ofai-settings-modal .ofai-settings-nav-item.active {
+    background: rgba(76, 175, 80, .15); color: #dff0db; font-weight: 600;
+}
+.ofai-settings-modal .ofai-settings-nav-item.active .ofai-settings-nav-icon {
+    background: var(--ofai-accent); color: #fff; opacity: 1;
+}
+body.ofai-light .ofai-settings-modal .ofai-settings-nav-item { color: #666; }
+body.ofai-light .ofai-settings-modal .ofai-settings-nav-item:hover { color: #222; }
+body.ofai-light .ofai-settings-modal .ofai-settings-nav-item.active { background: rgba(46, 125, 50, .10); color: #245b2c; }
+body.ofai-light .ofai-settings-modal .ofai-settings-nav-icon { background: #e9ece9; color: #6b756b; }
+body.ofai-light .ofai-settings-modal .ofai-settings-nav-item.active .ofai-settings-nav-icon { background: #367d44; color: #fff; }
+
+/* ── 内容区与每页页首 ─────────────────────────────────────────────────────── */
+.ofai-settings-modal .ofai-setting-pane { padding: 24px 32px 44px; }
+.ofai-quiet-hero { display: flex; align-items: center; gap: 14px; margin: 0 0 26px; }
+.ofai-quiet-hero-icon {
+    flex: 0 0 46px; width: 46px; height: 46px; border-radius: 14px;
+    display: inline-flex; align-items: center; justify-content: center;
+    color: var(--ofai-accent); background: rgba(76, 175, 80, .12);
+}
+body.ofai-light .ofai-quiet-hero-icon { color: #367d44; background: rgba(54, 125, 68, .09); }
+.ofai-quiet-hero-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.ofai-quiet-hero-title { font-size: 22px; font-weight: 600; letter-spacing: .01em; color: var(--ofai-fg-strong); line-height: 1.2; }
+.ofai-quiet-hero-sub { font-size: 12px; color: var(--ofai-fg-muted); line-height: 1.4; }
+
+/* ── 分组：小图标 + 短标题；导语藏进标题旁 ⓘ ─────────────────────────────── */
+.ofai-settings-modal .ofai-setting-section { margin-bottom: 26px; }
+.ofai-settings-modal .ofai-setting-section-title {
+    display: flex; align-items: center; gap: 8px; flex-wrap: nowrap;
+    margin: 0 0 10px; padding: 0; border: 0;
+    font-size: 12px; font-weight: 600; letter-spacing: .04em;
+    color: var(--ofai-fg-muted);
+}
+.ofai-quiet-section-ico {
+    flex: 0 0 22px; width: 22px; height: 22px; border-radius: 7px;
+    display: inline-flex; align-items: center; justify-content: center;
+    background: var(--ofai-bg-hover); color: var(--ofai-fg-muted);
+}
+.ofai-quiet-section-text { min-width: 0; }
+.ofai-settings-modal .ofai-setting-group-card {
+    border: 1px solid var(--ofai-line); border-radius: 16px;
+    background: var(--ofai-bg-subtle);
+    padding-top: 2px; padding-bottom: 2px;
+}
+.ofai-settings-modal .ofai-setting-group-card > .ofai-setting-row {
+    padding-top: 12px; padding-bottom: 12px; gap: 16px;
+    border-bottom-color: var(--ofai-line-faint);
+}
+.ofai-settings-modal .ofai-setting-group-card > .ofai-setting-row:last-child { border-bottom: 0; }
+.ofai-settings-modal .ofai-setting-group-card > .ofai-setting-row.ofai-autoregion-row { padding-top: 9px; padding-bottom: 9px; gap: 12px; align-items: center; }
+.ofai-autoregion-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ofai-autoregion-sub { color: var(--ofai-fg-muted); font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; }
+.ofai-ds-meta { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; margin: 0 0 9px; }
+.ofai-settings-modal .ofai-ds-feature { margin: 0; }
+.ofai-secret-source { display: inline-flex; align-items: baseline; gap: 5px; color: var(--ofai-fg-muted); font-size: 12px; line-height: 1.45; }
+.ofai-secret-source b { color: var(--ofai-fg); font-weight: 600; }
+.ofai-secret-copy { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.ofai-secret-title { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.ofai-secret-scope { display: inline-flex; align-items: center; padding: 2px 6px; border-radius: 6px; background: var(--ofai-bg-hover); color: var(--ofai-fg-muted); font-size: 10px; line-height: 1.35; font-weight: 500; white-space: nowrap; }
+.ofai-secret-sub { color: var(--ofai-fg-muted); font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }
+.ofai-settings-modal .ofai-secret-row .ofai-setting-input { flex: 0 1 260px; width: 260px; max-width: 260px; min-width: 0; }
+.ofai-settings-modal .ofai-setting-label { font-weight: 500; line-height: 1.35; color: var(--ofai-fg); }
+.ofai-settings-modal .ofai-setting-group-card > .ofai-setting-sub > .ofai-setting-row { padding-top: 9px; padding-bottom: 9px; }
+.ofai-settings-modal .ofai-setting-group-card > .ofai-setting-sub > .ofai-setting-row > div { padding-left: 12px; }
+
+/* ── 行内标签：标签 + ⓘ + 可选语义标；说明默认不出现 ─────────────────────── */
+.ofai-label-line { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; }
+.ofai-settings-modal .ofai-setting-row > div:first-child { min-width: 0; flex: 1 1 auto; }
+.ofai-info-btn {
+    flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center;
+    width: 22px; height: 22px; padding: 0; border: 0; border-radius: 50%;
+    background: transparent; color: var(--ofai-fg-muted); opacity: .58;
+    cursor: pointer; line-height: 1; transition: opacity .15s ease, background .15s ease, color .15s ease;
+}
+.ofai-info-btn:hover, .ofai-info-btn:focus-visible, .ofai-info-btn[aria-expanded="true"] {
+    opacity: 1; background: var(--ofai-bg-hover); color: var(--ofai-fg); outline: none;
+}
+.ofai-setting-section-title > .ofai-info-btn { width: 20px; height: 20px; opacity: .5; }
+.ofai-setting-desc.ofai-row-note { display: none; }
+.ofai-quiet-row.is-note-open > div > .ofai-setting-desc.ofai-row-note,
+.ofai-quiet-row.is-note-open > .ofai-setting-desc.ofai-row-note,
+.ofai-setting-section.is-note-open > .ofai-setting-desc.ofai-row-note {
+    display: block; margin-top: 8px; padding: 9px 11px; max-width: 58ch;
+    border-radius: 9px; background: var(--ofai-bg-inset);
+    color: var(--ofai-fg-muted); font-size: 12px; line-height: 1.55; font-weight: 400;
+    letter-spacing: 0; text-transform: none;
+}
+.ofai-setting-section.is-note-open > .ofai-setting-desc.ofai-row-note { margin-top: -2px; margin-bottom: 12px; max-width: none; }
+.ofai-quiet-tag {
+    display: inline-flex; align-items: center; gap: 3px;
+    padding: 3px 6px 3px 5px; border-radius: 999px;
+    font-size: 10px; line-height: 1; font-weight: 600; letter-spacing: .02em;
+    white-space: nowrap;
+}
+.ofai-quiet-tag-ok { color: #57a36c; background: rgba(76, 175, 80, .14); }
+.ofai-quiet-tag-warn { color: #d39b42; background: rgba(224, 160, 48, .14); }
+.ofai-quiet-tag-muted { color: var(--ofai-fg-muted); background: var(--ofai-bg-hover); }
+body.ofai-light .ofai-quiet-tag-ok { color: #276a3b; background: rgba(54, 125, 68, .10); }
+body.ofai-light .ofai-quiet-tag-warn { color: #8a5a00; background: rgba(184, 134, 11, .11); }
+body.ofai-light .ofai-quiet-tag-muted { color: #666; background: #ececec; }
+
+/* ── 子组与特殊容器：去掉重复的大标题，把工具折叠起来 ───────────────────── */
+.ofai-quiet-inline-group > div:first-child { display: none; }
+.ofai-quiet-inline-group { display: block; }
+.ofai-quiet-inline-group > .ofai-setting-row { padding-top: 10px; border-bottom: 0; }
+.ofai-quiet-inline-group > .ofai-setting-sub { margin-top: 6px; margin-bottom: 4px; }
+.ofai-settings-modal .ofai-setting-sub > .ofai-setting-desc.ofai-row-note { display: none; }
+
+/* 存储页顶部的提醒：保留警示色与图标，只留一句可行动的话 */
+.ofai-settings-modal .ofai-notice { display: flex; align-items: flex-start; gap: 11px; padding: 12px 14px; margin-bottom: 16px; }
+.ofai-notice-ico { flex: 0 0 20px; color: var(--ofai-warn); display: inline-flex; margin-top: 1px; }
+.ofai-settings-modal .ofai-notice-title { margin-bottom: 2px; }
+.ofai-settings-modal .ofai-notice-desc { font-size: 12px; line-height: 1.5; color: var(--ofai-fg); opacity: .9; }
+/* 缓存代价：风险色一句 + 绿色缓解标一句，扫一眼就懂；原理不摆在默认界面。 */
+.ofai-cache-warning { display: flex; align-items: center; gap: 8px; margin: 4px 0 8px; padding: 7px 10px; border-radius: 12px; border: 1px solid var(--ofai-line-strong); border-left: 3px solid var(--ofai-warn); background: rgba(224, 160, 48, .08); }
+body.ofai-light .ofai-cache-warning { background: #fff8e6; border-color: #ead9b0; border-left-color: #b8860b; }
+.ofai-cache-warning .ofai-notice-ico { flex: 0 0 18px; width: 18px; margin-top: 0; align-items: center; color: var(--ofai-warn); }
+.ofai-cache-line { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 9px; min-width: 0; }
+.ofai-cache-risk { font-size: 12px; line-height: 1.4; font-weight: 600; color: var(--ofai-warn); }
+body.ofai-light .ofai-cache-risk { color: #8a6100; }
+.ofai-cache-relief { padding: 3px 7px; gap: 4px; font-size: 11px; }
+.ofai-cache-relief b { font-weight: 700; font-variant-numeric: tabular-nums; }
+.ofai-inline-field { display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; }
+.ofai-inline-hint { color: var(--ofai-fg-muted); font-size: 11px; line-height: 1.3; white-space: nowrap; }
+
+/* AI 停止提示音：试听键与开关同一行；试听不改变开关状态，关着也可先听。 */
+.ofai-sound-actions { display: inline-flex; align-items: center; gap: 8px; flex: 0 0 auto; }
+.ofai-settings-modal .ofai-sound-preview {
+    appearance: none; -webkit-appearance: none;
+    display: inline-flex; align-items: center; justify-content: center;
+    min-width: 52px; height: 28px; padding: 0 10px; box-sizing: border-box;
+    border: 1px solid var(--ofai-line-strong); border-radius: var(--ofai-radius-md);
+    background: var(--ofai-bg-subtle); color: var(--ofai-fg);
+    font: inherit; font-size: 12px; font-weight: 500; line-height: 1; white-space: nowrap;
+    cursor: pointer; transition: background .15s ease, border-color .15s ease, color .15s ease;
+}
+.ofai-settings-modal .ofai-sound-preview:hover { background: var(--ofai-bg-hover); border-color: var(--ofai-fg-muted); }
+.ofai-settings-modal .ofai-sound-preview:active,
+.ofai-settings-modal .ofai-sound-preview[data-playing="1"] {
+    color: var(--ofai-accent); border-color: var(--ofai-accent); background: var(--ofai-accent-soft);
+}
+.ofai-settings-modal .ofai-sound-preview:focus-visible { outline: 2px solid var(--ofai-focus); outline-offset: 2px; }
+
+/* 存储顶部安全条：绿=漫游有副本，黄=关闭或确有待上传，灰=还在核对。 */
+.ofai-settings-modal .ofai-storage-safety.is-ok { background: rgba(76, 175, 80, .085); border-color: rgba(76, 175, 80, .30); border-left-color: #4c9f61; }
+.ofai-settings-modal .ofai-storage-safety.is-ok .ofai-notice-ico { color: #57a36c; }
+.ofai-settings-modal .ofai-storage-safety.is-ok .ofai-notice-title { color: #57a36c; }
+.ofai-settings-modal .ofai-storage-safety.is-checking { background: var(--ofai-bg-subtle); border-color: var(--ofai-line); border-left-color: var(--ofai-fg-muted); }
+.ofai-settings-modal .ofai-storage-safety.is-checking .ofai-notice-ico,
+.ofai-settings-modal .ofai-storage-safety.is-checking .ofai-notice-title { color: var(--ofai-fg-muted); }
+body.ofai-light .ofai-settings-modal .ofai-storage-safety.is-ok { background: #edf7ef; border-color: #b9d9bf; border-left-color: #3d8a52; }
+body.ofai-light .ofai-settings-modal .ofai-storage-safety.is-ok .ofai-notice-title { color: #276a3b; }
+
+/* 存储页动作：只常显「立即同步」；维护工具是一行可展开的次级动作 */
+.ofai-settings-modal .ofai-quiet-fold {
+    flex: 1 1 100%; margin: 2px 0 0; padding: 0; border: 0; background: transparent;
+}
+.ofai-settings-modal .ofai-quiet-fold > summary {
+    display: inline-flex; align-items: center; gap: 6px; padding: 6px 2px;
+    color: var(--ofai-fg-muted); font-size: 12px; cursor: pointer; list-style: none;
+    user-select: none;
+}
+.ofai-settings-modal .ofai-quiet-fold > summary::-webkit-details-marker { display: none; }
+.ofai-settings-modal .ofai-quiet-fold > summary:hover { color: var(--ofai-fg); }
+.ofai-quiet-fold-body { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 0 2px; }
+
+/* 操作按钮：次要动作用轻描边，主按钮保留既有绿色强调 */
+.ofai-settings-modal .ofai-setting-btn,
+.ofai-settings-modal .ofai-ra-btn {
+    appearance: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    min-height: 34px; padding: 6px 13px; border: 1px solid var(--ofai-line-strong);
+    border-radius: 10px; background: var(--ofai-bg); color: var(--ofai-fg);
+    font: inherit; font-size: 13px; line-height: 1.2; cursor: pointer;
+    transition: background .15s ease, border-color .15s ease, color .15s ease;
+}
+.ofai-settings-modal .ofai-setting-btn:hover,
+.ofai-settings-modal .ofai-ra-btn:hover { background: var(--ofai-bg-hover); border-color: var(--ofai-fg-muted); }
+.ofai-settings-modal .ofai-setting-btn:focus-visible,
+.ofai-settings-modal .ofai-ra-btn:focus-visible { outline: none; box-shadow: var(--ofai-ring); }
+.ofai-settings-modal .ofai-header-btn { border-radius: 10px; }
+
+/* 状态类信息（不是说明文字）保持可读、略像状态条 */
+.ofai-settings-modal .ofai-setting-desc.ofai-keep-desc { margin-top: 4px; font-size: 12px; line-height: 1.5; color: var(--ofai-fg-muted); }
+.ofai-settings-modal .ofai-setting-desc.ofai-keep-desc.ofai-storage-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 6px; margin-top: 5px; }
+.ofai-settings-modal .ofai-storage-facts .ofai-compact-chip { padding: 3px 7px; }
+.ofai-storage-pill { gap: 4px; padding: 4px 7px 4px 6px; font-size: 10px; line-height: 1; }
+.ofai-settings-modal .ofai-status-value.is-warn { color: var(--ofai-warn); }
+.ofai-settings-modal .ofai-compact-budget > div:first-child { max-width: 46%; }
+.ofai-compact-chips { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; max-width: 54%; }
+.ofai-compact-chip {
+    display: inline-flex; align-items: baseline; gap: 5px; padding: 5px 8px;
+    border: 1px solid var(--ofai-line); border-radius: 9px; background: var(--ofai-bg);
+    white-space: nowrap; line-height: 1.15;
+}
+.ofai-compact-chip > span { font-size: 10px; color: var(--ofai-fg-muted); }
+.ofai-compact-chip > b { font-size: 12px; font-weight: 600; color: var(--ofai-fg-strong); font-variant-numeric: tabular-nums; }
+.ofai-compact-budget.is-off .ofai-compact-chip > b { opacity: .48; }
+.ofai-compact-budget.is-warn .ofai-compact-chip[title*="窗口"] { border-color: rgba(224, 160, 48, .55); }
+.ofai-compact-result { margin-top: 7px; font-size: 12px; line-height: 1.45; color: var(--ofai-fg-muted); }
+.ofai-compact-result.ok { color: #4c9c61; }
+.ofai-compact-result.warn { color: #c18b31; }
+.ofai-compact-result.err { color: #d05959; }
+.ofai-settings-modal .ofai-compact-run[disabled] { opacity: .55; cursor: wait; }
+.ofai-settings-modal .ofai-sync-status {
+    margin: -4px 4px 14px; padding: 7px 10px; border-radius: 9px;
+    background: var(--ofai-bg-inset); width: fit-content; max-width: 100%;
+}
+
+/* 推荐子 Agent：字段靠短名、示例占位和语义标表达；默认不再放解释段落。 */
+.ofai-settings-modal .ofai-ra-hint { font-size: 12px; line-height: 1.5; color: var(--ofai-fg-muted); }
+.ofai-settings-modal .ofai-ra-label { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.ofai-ra-flag { display: inline-flex; align-items: center; padding: 3px 6px; border-radius: 6px; background: var(--ofai-bg-hover); color: var(--ofai-fg-muted); font-size: 10px; line-height: 1; font-weight: 500; white-space: nowrap; }
+.ofai-ra-preview { margin-top: 8px; color: var(--ofai-fg-muted); font-size: 11px; line-height: 1.4; }
+.ofai-ra-preview > summary { display: inline-flex; align-items: center; gap: 4px; padding: 3px 0; cursor: pointer; list-style: none; user-select: none; }
+.ofai-ra-preview > summary::-webkit-details-marker { display: none; }
+.ofai-ra-preview > summary::after { content: "▸"; font-size: 9px; margin-left: 1px; }
+.ofai-ra-preview[open] > summary::after { content: "▾"; }
+.ofai-ra-roster { margin-top: 4px; padding: 6px 8px; border-radius: 8px; background: var(--ofai-bg-inset); color: var(--ofai-fg-muted); line-height: 1.55; overflow-wrap: anywhere; user-select: text; }
+.ofai-settings-modal .ofai-ra-actions { margin-top: 10px; }
+
+/* ── 手机：列表更轻、二级页无重复页首 ────────────────────────────────────── */
+@media (max-width: 720px) {
+    .ofai-settings-modal .ofai-settings-header { padding: 12px 14px; }
+    .ofai-settings-modal .ofai-settings-title-main { font-size: 19px; }
+    .ofai-settings-modal .ofai-settings-close { width: 32px; height: 32px; }
+    .ofai-settings-modal.ofai-settings-mobile .ofai-settings-nav {
+        padding: 4px 16px calc(18px + env(safe-area-inset-bottom, 0px)); gap: 0;
+    }
+    .ofai-settings-modal.ofai-settings-mobile .ofai-settings-nav-item {
+        min-height: 60px; padding: 10px 4px; gap: 13px; font-size: 15px;
+    }
+    .ofai-settings-modal.ofai-settings-mobile .ofai-settings-nav-icon {
+        flex: 0 0 34px; width: 34px; height: 34px; border-radius: 10px;
+    }
+    .ofai-settings-modal.ofai-settings-mobile .ofai-settings-nav-title { font-weight: 600; color: var(--ofai-fg); }
+    .ofai-settings-modal.ofai-settings-mobile .ofai-settings-nav-desc { margin-top: 2px; font-size: 12px; color: var(--ofai-fg-muted); }
+    .ofai-settings-modal .ofai-setting-pane { padding: 14px 14px 30px; }
+    .ofai-quiet-hero { display: none; }
+    .ofai-settings-modal .ofai-setting-section { margin-bottom: 22px; }
+    .ofai-settings-modal .ofai-setting-group-card { padding-left: 10px; padding-right: 10px; border-radius: 14px; }
+    .ofai-settings-modal .ofai-setting-group-card > .ofai-setting-row { gap: 10px; }
+    .ofai-settings-modal .ofai-setting-label { font-size: 14px; }
+    .ofai-settings-modal .ofai-setting-section-title { font-size: 12px; }
+    .ofai-settings-modal.ofai-settings-mobile .ofai-setting-input[type="number"] { width: 96px; max-width: 36vw; }
+    .ofai-settings-modal .ofai-ra-grid { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+    .ofai-settings-modal .ofai-compact-budget { flex-wrap: wrap; }
+    .ofai-settings-modal .ofai-compact-budget > div:first-child { max-width: 100%; flex-basis: 100%; }
+    .ofai-compact-chips { justify-content: flex-start; max-width: 100%; }
+    .ofai-settings-modal .ofai-secret-row { flex-direction: column; align-items: stretch; gap: 7px; padding-top: 10px; padding-bottom: 10px; }
+    .ofai-settings-modal .ofai-secret-row .ofai-setting-input { flex: 0 0 auto; width: 100%; max-width: 100%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ofai-settings-modal .ofai-settings-nav-item,
+    .ofai-settings-modal .ofai-settings-nav-icon,
+    .ofai-settings-modal .ofai-settings-close,
+    .ofai-settings-modal .ofai-info-btn { transition: none; }
+}
+
+/* ══ 手机覆盖式导航：整块设置从右滑入；二级页整层（标题栏+内容）从右盖上来 ═════ */
+.ofai-settings-modal.ofai-settings-over-manager { z-index: 2147483340; background: rgba(0, 0, 0, .28); }
+body.ofai-settings-over-manager .ofai-confirm-modal { z-index: 2147483350; }
+body.ofai-settings-over-manager .ofai-diff-modal { z-index: 2147483351; }
+.ofai-settings-veil.on { z-index: 2147483301; }
+.ofai-settings-veil { pointer-events: none !important; }
+.ofai-settings-veil.on.ofai-settings-over-manager { z-index: 2147483341; background: rgba(0, 0, 0, .28); }
+.ofai-settings-detail-layer { display: none; }
+
+@media (max-width: 720px) {
+    .ofai-settings-modal.ofai-settings-mobile {
+        overflow: hidden;
+        overscroll-behavior-x: contain;
+    }
+    .ofai-settings-modal.ofai-settings-mobile .ofai-settings-panel {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+    }
+    /* 手指按下就亮的骨架：只做合成层平移，不阻塞主线程等 JS 构建。 */
+    .ofai-settings-modal.ofai-settings-mobile.ofai-settings-veil.on {
+        animation: none;
+    }
+    .ofai-settings-modal.ofai-settings-mobile.ofai-settings-veil .ofai-settings-panel {
+        transform: translate3d(100%, 0, 0);
+        will-change: transform;
+        animation: ofai-settings-cover-in 280ms cubic-bezier(0.32, 0.72, 0, 1) both;
+    }
+    .ofai-settings-modal.ofai-settings-mobile.ofai-settings-veil .ofai-settings-panel .ofai-sm-skeleton-row {
+        height: 14px;
+        border-radius: 8px;
+    }
+    /* 二级页是整块不透明覆盖层：包含自己的标题栏，底层一级标题和列表原地不动。 */
+    .ofai-settings-modal.ofai-settings-mobile .ofai-settings-detail-layer {
+        position: absolute;
+        inset: 0;
+        /* 根标题栏自己 position:sticky;z-index:2；覆盖层必须压过它，否则两层标题会叠字。 */
+        z-index: 5;
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+        background: var(--ofai-bg);
+        will-change: transform;
+        transform: translate3d(100%, 0, 0);
+        pointer-events: none;
+    }
+    .ofai-settings-modal.ofai-settings-mobile .ofai-settings-detail-layer.is-open {
+        pointer-events: auto; box-shadow: -12px 0 30px rgba(0, 0, 0, .26);
+    }
+    .ofai-settings-detail-skeleton { display: none; }
+    .ofai-settings-modal.ofai-settings-mobile .ofai-settings-detail-layer.is-loading > .ofai-settings-detail-skeleton {
+        display: block; flex: 1 1 auto; min-height: 0; overflow: hidden;
+        padding: 18px 14px calc(24px + env(safe-area-inset-bottom, 0px));
+        background: var(--ofai-bg); animation: ofai-sdetail-breathe 1.5s ease-in-out infinite alternate;
+    }
+    .ofai-settings-modal.ofai-settings-mobile .ofai-settings-detail-layer.is-loading > .ofai-settings-panes { display: none !important; }
+    .ofai-sdetail-title { height: 11px; margin: 2px 4px 10px; border-radius: 6px; background: var(--ofai-line); opacity: .8; }
+    .ofai-sdetail-card {
+        margin: 0 0 24px; padding: 2px 16px; border-radius: 15px;
+        border: 1px solid var(--ofai-line); background: var(--ofai-bg-subtle);
+    }
+    .ofai-sdetail-row { display: flex; align-items: center; gap: 13px; height: 54px; border-bottom: 1px solid var(--ofai-line); }
+    .ofai-sdetail-row:last-child { border-bottom: 0; }
+    .ofai-sdetail-ico { flex: 0 0 25px; width: 25px; height: 25px; border-radius: 8px; background: var(--ofai-line); }
+    .ofai-sdetail-line { height: 11px; border-radius: 6px; background: var(--ofai-line); opacity: .8; }
+    .ofai-sdetail-pill { flex: 0 0 auto; margin-left: auto; width: 42px; height: 24px; border-radius: 13px; background: var(--ofai-line); }
+    .ofai-settings-modal.ofai-settings-mobile .ofai-settings-detail-layer > .ofai-settings-header {
+        flex: 0 0 auto;
+        background: var(--ofai-bg);
+    }
+    .ofai-settings-modal.ofai-settings-mobile .ofai-settings-detail-layer > .ofai-settings-panes {
+        display: flex;
+        flex: 1 1 auto;
+        width: 100%;
+        min-height: 0;
+        overflow: hidden;
+        background: var(--ofai-bg);
+    }
+    .ofai-settings-modal.ofai-settings-mobile .ofai-settings-detail-layer .ofai-settings-back { display: inline-flex !important; }
+    .ofai-settings-modal.ofai-settings-mobile .ofai-settings-panel > .ofai-settings-header .ofai-settings-back { display: inline-flex !important; }
+    /* 底层分类列表始终留着（被二级覆盖层挡住），滑出时直接露出，不重画、不推拉。 */
+    .ofai-settings-modal.ofai-settings-mobile.ofai-drill .ofai-settings-nav { display: flex; }
+    .ofai-settings-modal.ofai-settings-mobile .ofai-settings-body { flex: 1 1 auto; min-height: 0; }
+    body.ofai-light .ofai-settings-modal.ofai-settings-mobile .ofai-settings-detail-layer { background: var(--ofai-bg); }
+    body.ofai-light .ofai-settings-modal.ofai-settings-mobile .ofai-settings-detail-layer > .ofai-settings-header { background: var(--ofai-bg); }
+    /* 原生 :active 按压态：浏览器在触点落下时直接切换，不等松手后的 click，也不经 JS 改 class。 */
+    .ofai-settings-modal.ofai-settings-mobile .ofai-settings-nav-item:active {
+        background: var(--ofai-bg-hover) !important; color: var(--ofai-fg) !important; transition: none !important;
+    }
+    .ofai-settings-modal.ofai-settings-mobile button:active {
+        background-color: var(--ofai-bg-hover) !important; color: var(--ofai-fg) !important; opacity: .82;
+    }
+    .ofai-settings-modal.ofai-settings-mobile .ofai-setting-toggle:active { box-shadow: 0 0 0 3px rgba(76, 175, 80, .24); }
+    .ofai-settings-modal.ofai-settings-mobile .ofai-seg-btn:active { filter: brightness(1.22); transition: none !important; }
+}
+@keyframes ofai-settings-cover-in {
+    from { transform: translate3d(100%, 0, 0); }
+    to { transform: translate3d(0, 0, 0); }
+}
+@keyframes ofai-sdetail-breathe { from { opacity: .68; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+    .ofai-settings-modal.ofai-settings-mobile.ofai-settings-veil .ofai-settings-panel { animation: none; transform: none; }
+    .ofai-settings-modal.ofai-settings-mobile .ofai-settings-detail-layer.is-loading > .ofai-settings-detail-skeleton { animation: none; }
+}

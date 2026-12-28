@@ -1,0 +1,1000 @@
+/* ══════════════════════════════════════════════════════════════════════════════
+   system.css —— 设计系统层（2026-11-29 第四轮之后加的）
+   ──────────────────────────────────────────────────────────────────────────────
+   为什么单独起一层，不直接改 shell.css / panel.css：
+   那两份文件里已经有 layout / 行为 / 历史补丁混在一起（4200 行），设计决定塞进去就
+   再也认不出来"哪条是版式、哪条是补丁"。这里只放**版式与层次**：字阶、行高、间距、
+   表面、分隔线、三块面（文件列 / 子 agent / 文件预览）的排版配方。
+
+   加载顺序：ui/styles.css 最后 @import 这一份 ⇒ 同优先级靠后覆盖，所以下面这些规则
+   是对既有几何的**修订**，不是又一套并行实现。需要压过 id 作用域的规则会写全，别加
+   `!important`（那是最后手段，这文件里一条都没有）。
+
+   ── 这一层要解决的问题（都是上一版图里看得见的）──────────────────────────────
+   ① 层次全靠"灰条子"：标签栏一条灰、head 又一条灰，两条 1px 线并排贴着 →
+      看起来像没做完的工具栏。现在只留**一条** chrome 灰带（标签栏），head 变透明只留发丝线。
+   ② 字阶有断档：3xl(17) 比 2xl(18) 还小，lg(15)/xl(16) 只差 1px —— 那不是台阶是噪音。
+      这里重新给一套 11/12/13/15/17/20/24，并把"正文/标题"的行高分开定。
+   ③ 组件里还写着深色模式的死颜色（文件名字是 #c8e6c9、消息正文 #e6e6e6、链接 #81c784），
+      浅色主题下一律失灵。这一层把它们全部换成 token。
+   ④ 每一行都在抢注意力：文件行"名字 + 类型·字节 + 引用按钮"三件套常显，列表里
+      每行右边永远挂着按钮。现在把**次要信息收进 hover**，静息态只留名字。
+   ⑤ 没有阅读宽度：文档正文从 1120px 一直拉到边。正文量出 68ch，标题按台阶收。
+   ══════════════════════════════════════════════════════════════════════════════ */
+
+/* ── ① 语义 token：表面 / 字色 / 字阶 / 行高 / 量度 ─────────────────────────────
+   只做别名和**补齐**，不动 --ofai-bg 这些老值（全站在用，改一个数牵连十几个组件）。
+   新增的名字一律 surface-* / fs-* / lh-*，和老的 text-* 并存、互不干扰。 */
+body {
+    /* 四级表面：canvas（chrome 带） < panel（面板） < raised（浮起的卡片） < inset（凹槽/代码） */
+    --ofai-surface-canvas: var(--ofai-bg-subtle);
+    --ofai-surface-panel: var(--ofai-bg);
+    --ofai-surface-raised: var(--ofai-bg-elevated);
+    --ofai-surface-inset: var(--ofai-bg-inset);
+    /* 选中态：强调色的极淡一层，比 hover 的灰更"是这块"，又不到 accent-soft 那么响 */
+    --ofai-surface-selected: rgba(76, 175, 80, .10);
+
+    /* 字阶（步进 ≥1.18×，否则看着像误差） */
+    --ofai-fs-cap: 10px;    /* 大写小标签 / 角标 */
+    --ofai-fs-xs: 11px;     /* 元信息、计数 */
+    --ofai-fs-sm: 12px;     /* 次要正文 */
+    --ofai-fs-base: 13px;   /* 正文（面板里的默认字号） */
+    --ofai-fs-md: 15px;     /* 文档正文 */
+    --ofai-fs-lg: 17px;     /* 文档 h3 */
+    --ofai-fs-xl: 20px;     /* 文档 h2 */
+    --ofai-fs-2xl: 24px;    /* 文档 h1 */
+    /* 行高 */
+    --ofai-lh-tight: 1.25;  /* 标题 */
+    --ofai-lh-snug: 1.45;   /* 单行控件 / 列表 */
+    --ofai-lh-base: 1.6;    /* 正文 */
+    --ofai-lh-doc: 1.72;    /* 长文（文档预览 / 消息正文） */
+    /* 阅读量度：超过这个宽度人眼会跳行 */
+    --ofai-measure: 68ch;
+    /* 数字对齐：耗时 / token / 字节数一律等宽数字，右对齐才不抖 */
+    --ofai-num: tabular-nums;
+    /* 粗细只有三档（400/500/600）：再多就没有对比度可言了 */
+    --ofai-fw-body: 400;
+    --ofai-fw-medium: 500;
+    --ofai-fw-strong: 600;
+}
+
+body.ofai-light {
+    --ofai-surface-selected: rgba(46, 125, 50, .08);
+}
+
+/* ── ② 面板骨架：一条 chrome 带 + 一条工具条 ───────────────────────────────────
+   标签栏 = 唯一有底色的带子；head（文件预览那排"标题 / 元信息 / 动作"）= 透明 + 一条发丝线。
+   两块面板共用，所以选 `.ofai-agent-overlay-panel` 的后代，不认 id。 */
+.ofai-agent-overlay-panel > .ofai-tabbar {
+    background: var(--ofai-surface-canvas);
+    border-bottom: 1px solid var(--ofai-line);
+}
+.ofai-agent-overlay-panel > .ofai-agent-overlay-head {
+    /* 透明：让"带子"只有一条。线留着，否则工具条和正文粘在一起 */
+    background: transparent;
+    border-bottom: 1px solid var(--ofai-line-faint);
+    /* 工具条里的字比正文小一档、颜色压一档：它是元信息，不是内容 */
+    color: var(--ofai-fg-muted);
+    font-size: var(--ofai-fs-sm);
+}
+
+/* 标签本身：静息用"无底色"，当前那条用面板色与正文连成一片（dockview 的做法） */
+.ofai-tab {
+    font-size: var(--ofai-fs-sm);
+    line-height: var(--ofai-lh-snug);
+    color: var(--ofai-fg-muted);
+    border-radius: 6px 6px 0 0;
+}
+.ofai-tab-on { color: var(--ofai-fg-strong); font-weight: var(--ofai-fw-medium); }
+.ofai-tab:not(.ofai-tab-on):hover { color: var(--ofai-fg); }
+
+/* 组操作按钮：28px 见方、无底色、只有 hover 才亮（原先每颗都带边框，一排像工具栏） */
+.ofai-tabbar-btn {
+    min-width: 26px; height: 24px;
+    border: none;
+    background: transparent;
+    color: var(--ofai-fg-muted);
+    border-radius: 4px;
+    font-size: var(--ofai-fs-xs);
+}
+.ofai-tabbar-btn:hover { background: var(--ofai-bg-hover); color: var(--ofai-fg); }
+
+/* ── ③ 文件列：一行一个条目，次要信息收进 hover ────────────────────────────────
+   静息态只有「三角 + 名字」；类型/字节/引用按钮在悬停（或键盘焦点）时才出现。
+   为什么：列宽只有 300px，常显三件套会把名字挤成省略号，而且满屏按钮像表格不像树。 */
+.ofai-file-list,
+#ofai-file-list { padding: 4px 6px 8px; }
+/* 文件列表自己维护窗口垫片与滚动坐标（ui/vlist.js）。窗口换行时会成批摘除/重插行，
+   不能同时交给浏览器的原生 scroll anchoring 猜锚点——真实滚轮下它会在重插那帧把
+   scrollTop 从700多直接改回0，看起来就是滚动进度莫名弹回顶部。对话区早已同样是 none。 */
+.ofai-file-list,
+#ofai-file-list,
+.ofai-fd-list,
+#ofai-fd-list { overflow-anchor: none; }
+
+/* ── 窗口化垫片（ui/vlist.js）────────────────────────────────────────────────
+   文件列表和对话流都改成"只画看得见那几十行"，没画的那部分高度由这两块空 div 顶着，
+   滚动条长度才对得上。它们只是高度，不参与任何排版：不许有 margin / padding / gap，
+   也不许被 flex 拉伸 —— 差 1px 就是滚不到底。 */
+.ofai-vpad {
+    flex: 0 0 auto;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    pointer-events: none;
+}
+
+.ofai-file-row {
+    min-height: 26px;
+    padding: 3px 8px;
+    gap: 6px;
+    border-radius: 4px;
+    font-size: var(--ofai-fs-base);
+    line-height: var(--ofai-lh-snug);
+    color: var(--ofai-fg);
+    /* 行与行之间不画线：树靠缩进和距离分组，画线就变成表格了 */
+}
+.ofai-file-row:hover { background: var(--ofai-bg-hover); }
+.ofai-file-row:active { background: var(--ofai-bg-active); }
+
+/* 文件名：原来是写死的淡绿 #c8e6c9（浅色主题下等于看不见），换 token */
+.ofai-file-path {
+    color: var(--ofai-fg);
+    font-size: var(--ofai-fs-base);
+    line-height: var(--ofai-lh-snug);
+    letter-spacing: -0.003em;
+}
+.ofai-file-row-dir .ofai-file-dir-name {
+    color: var(--ofai-fg-strong);
+    font-weight: var(--ofai-fw-medium);
+}
+/* 浅色主题那条写死的绿（body.ofai-light .ofai-file-path{color:#2e7d32}）比上面这条高一档，
+   所以这里按同样的选择器深度再写一次：文件名永远是"正文色"，绿只留给真正的强调态。
+   同一处还修了深色下的 #c8e6c9（淡绿）—— 那是上一版"满屏绿"的来源。 */
+body.ofai-light .ofai-file-path,
+body.ofai-light .ofai-file-dir-name { color: var(--ofai-fg); }
+body.ofai-light .ofai-file-row-dir .ofai-file-dir-name { color: var(--ofai-fg-strong); }
+/* 目录后面的「N 目录 · N 文件」：常显但压到最小、最淡，只当背景信息 */
+.ofai-file-dir-count {
+    font-size: var(--ofai-fs-xs);
+    color: var(--ofai-fg-subtle);
+    font-variant-numeric: var(--ofai-num);
+    opacity: .9;
+}
+
+/* 类型 / 字节：静息透明，悬停整行时淡入。类型本身在行 title 里，看着不需要 */
+.ofai-file-meta {
+    font-size: var(--ofai-fs-xs);
+    color: var(--ofai-fg-subtle);
+    font-variant-numeric: var(--ofai-num);
+    opacity: 0;
+    transition: opacity var(--ofai-dur-fast) var(--ofai-ease-std);
+}
+.ofai-file-mime { display: none; }         /* 300px 宽的列里它是噪音，title 里有 */
+/* 目录行的"N 目录 · N 文件"必须**一直**看得见（它是导航信息，不是元数据），
+   所以放在 `.ofai-file-meta{opacity:0}` 之后单独点亮 —— 顺序调换过就再也不显示。 */
+.ofai-file-row-dir .ofai-file-meta { opacity: 1; }
+.ofai-file-row:hover .ofai-file-meta,
+.ofai-file-row:focus-within .ofai-file-meta { opacity: 1; }
+
+/* 「引用」按钮：同样收进 hover，且做成无色小按钮（不是 .ofai-header-btn 那种带框的） */
+.ofai-file-acts {
+    opacity: 0;
+    transition: opacity var(--ofai-dur-fast) var(--ofai-ease-std);
+}
+.ofai-file-row:hover .ofai-file-acts,
+.ofai-file-row:focus-within .ofai-file-acts { opacity: 1; }
+.ofai-file-acts .ofai-header-btn {
+    height: 20px; min-height: 0;
+    padding: 0 6px;
+    border: none;
+    background: transparent;
+    color: var(--ofai-fg-muted);
+    font-size: var(--ofai-fs-xs);
+    border-radius: 4px;
+}
+/* 行尾那颗现在是双引号（原来写「引用」两个字）。字形而不是 SVG：
+   lucide 的 quote 图标在 16px 下看着就是「99」，比文字还费解。
+   尺寸跟着字号走（控件尺寸由字决定），`line-height:1` 让字形自己居中。 */
+.ofai-file-acts .ofai-header-btn { display: inline-flex; align-items: center; justify-content: center; }
+.ofai-cite-glyph {
+    display: block;
+    font-size: 18px;
+    line-height: 1;
+    font-weight: 600;
+    /* 排版上的引号字形：无衬线字体里它会退化成两条竖杠，衬线字体才是那对弯钩 */
+    font-family: Georgia, 'Times New Roman', ui-serif, serif;
+    /* 引号的墨迹在整个字身的上半截，不往下推一点看起来就贴着行顶 */
+    transform: translateY(2px);
+}
+.ofai-file-acts .ofai-header-btn:hover { background: var(--ofai-bg-active); color: var(--ofai-fg-strong); }
+
+/* 三角：跟名字同一档基线，别自己缩成 10px 的怪东西 */
+.ofai-file-toggle { width: 12px; font-size: var(--ofai-fs-xs); color: var(--ofai-fg-subtle); }
+
+/* 空状态：给一句安静的话，不要一块空白的洞 */
+.ofai-file-empty {
+    padding: 14px 10px;
+    color: var(--ofai-fg-subtle);
+    font-size: var(--ofai-fs-sm);
+    line-height: var(--ofai-lh-base);
+    text-align: center;
+}
+
+/* ── ④ 子 agent 列表：像一张表，不像一摞卡片 ──────────────────────────────────
+   行高 40、标题 13/500、摘要 12 淡色、右侧耗时/token 用等宽数字右对齐。
+   行与行之间一条发丝线（上一轮加的），这里把内边距和字号收紧，让"一屏能看到 8 条"。 */
+.ofai-agents-list { padding: 2px 8px 8px; }
+
+.ofai-agents-row {
+    min-height: 40px;
+    padding: 7px 8px;
+    gap: 8px;
+    border-radius: 4px;
+}
+.ofai-agents-row + .ofai-agents-row { box-shadow: inset 0 1px 0 var(--ofai-line-faint); }
+.ofai-agents-row:hover { background: var(--ofai-bg-hover); }
+.ofai-agents-row-title {
+    font-size: var(--ofai-fs-base);
+    font-weight: var(--ofai-fw-medium);
+    line-height: var(--ofai-lh-snug);
+    color: var(--ofai-fg);
+}
+.ofai-agents-row-sub {
+    font-size: var(--ofai-fs-sm);
+    line-height: var(--ofai-lh-snug);
+    color: var(--ofai-fg-muted);
+    margin-top: 1px;
+}
+.ofai-agents-row-num {
+    font-size: var(--ofai-fs-xs);
+    line-height: var(--ofai-lh-snug);
+    color: var(--ofai-fg-subtle);
+    font-variant-numeric: var(--ofai-num);
+    text-align: right;
+}
+.ofai-agents-row-chev { color: var(--ofai-fg-subtle); }
+/* 状态点：6px，静息半透明，跑着的才满色 + 呼吸（转圈交给原来的动画） */
+.ofai-agents-dot { width: 6px; height: 6px; opacity: .55; }
+.ofai-agents-row.is-running .ofai-agents-dot { opacity: 1; }
+.ofai-agents-row.is-success .ofai-agents-dot { background: var(--ofai-fg-subtle); opacity: .8; }
+
+/* 列表为空 / 列表底下的空档：给一句说明，别留一整片白 */
+.ofai-agents-empty {
+    padding: 44px 16px;
+    text-align: center;
+    color: var(--ofai-fg-subtle);
+    font-size: var(--ofai-fs-sm);
+    line-height: var(--ofai-lh-base);
+}
+
+/* ── ⑤ 消息：靠"间距 + 角色 + 量度"分层，不靠气泡 ──────────────────────────────
+   一轮消息 = 一条 meta 行（角色 · 时间）+ 正文（68ch）。角色用小字、正文用正文档，
+   两轮之间留 20px —— 层级靠距离和字重，比给每条都套一个气泡干净得多。 */
+.ofai-msg {
+    width: 100%;
+    max-width: min(100%, calc(var(--ofai-measure) + 8ch));
+    gap: 4px;
+    align-self: stretch;
+    margin: 0 0 20px;
+}
+.ofai-msg:last-child { margin-bottom: 6px; }
+
+/* 角色行：两角色都显示，左对齐；用户那条靠右侧的一条淡色竖条区分（不是靠气泡） */
+.ofai-msg-role {
+    display: block;
+    padding: 0;
+    font-size: var(--ofai-fs-xs);
+    line-height: var(--ofai-lh-snug);
+    letter-spacing: .02em;
+    color: var(--ofai-fg-subtle);
+    font-variant-numeric: var(--ofai-num);
+}
+.ofai-msg-body {
+    color: var(--ofai-fg);
+    font-size: var(--ofai-fs-base);
+    line-height: var(--ofai-lh-doc);
+    /* 中英混排：中文标点前后别再挤空格 */
+    text-wrap: pretty;
+}
+.ofai-msg-body p { margin: 0 0 .7em; }
+.ofai-msg-body > :first-child { margin-top: 0; }
+.ofai-msg-body > :last-child { margin-bottom: 0; }
+
+/* 用户消息：淡强调底 + 8px 圆角 + 内缩 10/12，仍不走"大气泡"（它现在就是一块可辨识的引用块） */
+.ofai-msg-user { align-items: flex-end; }
+.ofai-msg-user .ofai-msg-role { color: var(--ofai-fg-subtle); }
+.ofai-msg-user .ofai-msg-bubble {
+    padding: 8px 12px;
+    background: var(--ofai-surface-selected);
+    border: 1px solid var(--ofai-line-faint);
+    border-radius: 8px;
+    max-width: 100%;
+}
+.ofai-msg-user .ofai-msg-body { color: var(--ofai-fg); }
+
+/* 助手消息：不要底色，靠左侧 2px 的静息竖条表达"这是回应" */
+.ofai-msg-assistant .ofai-msg-bubble {
+    padding: 0 0 0 12px;
+    border: none;
+    border-left: 2px solid var(--ofai-line);
+    border-radius: 0;
+}
+
+/* 正文里的元素：全部走 token（原来 h1/h2 是 em 倍数、code 底色是写死的白 6%） */
+.ofai-msg-body h1, .ofai-msg-body h2, .ofai-msg-body h3, .ofai-msg-body h4 {
+    margin: 1.1em 0 .45em;
+    font-weight: var(--ofai-fw-strong);
+    line-height: var(--ofai-lh-tight);
+    color: var(--ofai-fg-strong);
+    letter-spacing: -0.01em;
+}
+.ofai-msg-body h1 { font-size: var(--ofai-fs-lg); }
+.ofai-msg-body h2 { font-size: var(--ofai-fs-base); }
+.ofai-msg-body h3 { font-size: var(--ofai-fs-base); }
+.ofai-msg-body ul, .ofai-msg-body ol { margin: .4em 0 .7em; padding-left: 1.3em; }
+.ofai-msg-body li { margin: .18em 0; }
+.ofai-msg-body li::marker { color: var(--ofai-fg-subtle); }
+.ofai-msg-body a { color: var(--ofai-accent); text-decoration-color: color-mix(in srgb, var(--ofai-accent) 40%, transparent); }
+.ofai-msg-body blockquote {
+    margin: .6em 0;
+    padding: 2px 0 2px 12px;
+    border-left: 2px solid var(--ofai-line-strong);
+    color: var(--ofai-fg-muted);
+}
+.ofai-msg-body code {
+    font-family: var(--ofai-font-mono);
+    font-size: .92em;
+    background: var(--ofai-surface-inset);
+    border: 1px solid var(--ofai-line-faint);
+    border-radius: 3px;
+    padding: 1px 4px;
+    color: var(--ofai-fg);
+}
+.ofai-msg-body pre {
+    margin: .7em 0;
+    padding: 10px 12px;
+    background: var(--ofai-surface-inset);
+    border: 1px solid var(--ofai-line-faint);
+    border-radius: 6px;
+    overflow-x: auto;
+    line-height: var(--ofai-lh-snug);
+}
+.ofai-msg-body pre code { background: none; border: none; padding: 0; font-size: var(--ofai-fs-sm); }
+.ofai-msg-body table {
+    border-collapse: collapse;
+    margin: .7em 0;
+    font-size: var(--ofai-fs-sm);
+    line-height: var(--ofai-lh-snug);
+}
+.ofai-msg-body th, .ofai-msg-body td {
+    border: none;
+    border-bottom: 1px solid var(--ofai-line);
+    padding: 5px 10px 5px 0;
+    text-align: left;
+}
+.ofai-msg-body th {
+    color: var(--ofai-fg-muted);
+    font-weight: var(--ofai-fw-medium);
+    font-size: var(--ofai-fs-xs);
+    border-bottom-color: var(--ofai-line-strong);
+}
+.ofai-msg-body hr { border: none; border-top: 1px solid var(--ofai-line); margin: 14px 0; }
+
+/* 消息动作（复制 / 折叠）：静息淡、悬停实；做成文字链接而不是一排框 */
+.ofai-msg-actions { gap: 10px; opacity: .55; transition: opacity var(--ofai-dur-fast) var(--ofai-ease-std); }
+.ofai-msg:hover .ofai-msg-actions,
+.ofai-msg-actions:focus-within { opacity: 1; }
+/* AI 仍在干活：复制按钮旁的任务用时用主题绿常显读秒（不跟随动作行的静息半透明）。
+   计时器只改这一小段文本，独立于正文流式重绘；完成后节点移除，时长留给过程折叠。 */
+.ofai-msg-actions.has-turn-clock { opacity: 1; }
+.ofai-turn-clock {
+    display: inline-flex; align-items: center; align-self: center;
+    color: var(--ofai-accent);
+    font: inherit; font-size: var(--ofai-fs-xs); font-weight: 500;
+    line-height: var(--ofai-lh-snug);
+    font-variant-numeric: tabular-nums; letter-spacing: .01em;
+    white-space: nowrap; user-select: none; pointer-events: none;
+}
+.ofai-turn-clock[hidden] { display: none !important; }
+.ofai-msg-action-btn {
+    border: none;
+    background: transparent;
+    padding: 0;
+    height: auto;
+    color: var(--ofai-fg-subtle);
+    font-size: var(--ofai-fs-xs);
+}
+.ofai-msg-action-btn:hover { color: var(--ofai-fg); background: transparent; }
+
+/* ── ⑥ 文件预览：只负责"画框"，文档排版交给免疫层 ─────────────────────────────
+   这一节刻意**很短**：正文（h1..h6 / p / code / table / 引用）的排版在 panel.css 的
+   「Markdown 预览的皮肤」那一段里，因为酒馆把那些元素重画过，必须逐条 `!important`
+   压回来 —— 只有那一段有资格写它们（那里也用了这套 token：15px/1.72、40em 量度居中、
+   24/20/17/15 的标题台阶、横线表格）。在这里再写一份必然压不过 `#ofai-file-overlay` 的
+   作用域，等于两套规范并存，正是这一轮要消灭的东西。
+
+   所以这里只管两件事：面板留白，和工具条上的按钮该长什么样。 */
+.ofai-tab-pane > .ofai-file-preview-body {
+    padding: 20px 24px 28px;
+    gap: 0;
+}
+
+/* 工具条右侧那排「在新标签页打开 / 下载 / 原文」：降成文字按钮，别跟正文抢注意力 */
+.ofai-agent-overlay-head .ofai-header-btn {
+    height: 22px;
+    border: none;
+    background: transparent;
+    color: var(--ofai-fg-muted);
+    padding: 0 8px;
+    font-size: var(--ofai-fs-xs);
+    border-radius: 4px;
+}
+.ofai-agent-overlay-head .ofai-header-btn:hover {
+    background: var(--ofai-bg-hover);
+    color: var(--ofai-fg-strong);
+}
+/* 长文档分片：不在视口里的分片跳过排版与绘制。
+
+   为什么需要（现场 trace 的口径）：一份 60KB / 801 块的 md，缩放窗口 90 步时绘制花了 744ms
+   —— 这个数与内容量成正比，就是"内容一多、调窗口就卡"的那个乘数。分片后同一段缩放
+   绘制掉到约 126ms（-83%）。
+
+   contain-intrinsic-size 写 `auto <估值>`：先按估值占位，浏览器记住真实高度后改用真实值，
+   滚动条不会随滚动乱跳。 */
+.ofai-md-chunk {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 900px;
+}
+
+/* ── ⑦ 面板里的实例头（每个子 agent 一份的那排 标题 / 元信息 / 取消 / × ）───────
+   它原来是 `background: var(--ofai-bg-subtle)` + 40px —— 于是"标签栏一条灰、它又一条灰"，
+   两条 40px 的灰带叠在一起，面板顶上一半的注意力都被这两条空带吃掉。
+   现在：透明 + 发丝线 + 36px，字降一档（标题 13/600、元信息 11 淡色），和工具条同一套。
+   选择器带 `.ofai-tab-pane >` 前缀，是为了压过 panel.css / shell.css 里同名的桌面端规则。 */
+.ofai-tab-pane > .ofai-agent-overlay-head {
+    height: 36px;
+    background: transparent;
+    border-bottom: 1px solid var(--ofai-line-faint);
+    padding: 0 8px 0 20px;      /* 左 20 和正文的首字对齐，右 8 给动作按钮留呼吸 */
+    gap: 10px;
+}
+.ofai-tab-pane > .ofai-agent-overlay-head > .ofai-agent-overlay-title {
+    font-size: var(--ofai-fs-base);
+    font-weight: var(--ofai-fw-strong);
+    line-height: var(--ofai-lh-snug);
+    color: var(--ofai-fg-strong);
+    letter-spacing: -0.005em;
+}
+.ofai-tab-pane > .ofai-agent-overlay-head > .ofai-agent-overlay-meta {
+    font-size: var(--ofai-fs-xs);
+    line-height: var(--ofai-lh-snug);
+    color: var(--ofai-fg-subtle);
+    font-variant-numeric: var(--ofai-num);
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* ── ⑧ 会话流：整行铺开 + 正文收量度 ───────────────────────────────────────────
+   原来每条消息是"92% 宽、最宽 560px、居中"，正文和气泡都被框在一条窄柱子里，
+   左右两边各空一大块，看着像没对齐。改成聊天类产品的通行做法：
+   **行铺满、正文收 68ch、用户那一侧靠右**。层级靠"角色小字 + 距离 + 竖线"表达。 */
+.ofai-conv {
+    align-items: stretch;
+    padding: 20px 24px 16px;
+    gap: 22px;
+}
+.ofai-conv .ofai-msg {
+    width: 100%;
+    max-width: 100%;
+    align-self: stretch;
+    margin: 0;
+}
+.ofai-conv .ofai-msg-body { max-width: 68ch; }
+.ofai-conv .ofai-msg-user { align-items: flex-end; }
+.ofai-conv .ofai-msg-user .ofai-msg-body { max-width: min(68ch, 100%); }
+/* 助手那条：左侧一条静息竖线 = "这是回应"，不需要角色标签也不会认错。
+   气泡层如果不存在（助手消息常常直接是 .ofai-msg-body），这条规则也要落在 body 上。 */
+.ofai-conv .ofai-msg-assistant .ofai-msg-body {
+    padding-left: 12px;
+    border-left: 2px solid var(--ofai-line);
+}
+.ofai-conv .ofai-msg-assistant .ofai-msg-role { display: none; }
+/* 动作（复制 / 折叠）排在正文下面，和正文左边界对齐（用户那条靠右） */
+.ofai-conv .ofai-msg-actions { margin-top: 2px; }
+/* ── ⑨ 收口的三处细节（都是截图里还能看见的小刺）────────────────────────────── */
+
+/* ① 列表的"结尾"：三条数据下面直接一片白，看着像没加载完。
+   给最后一行补一条底边，"列表到此为止"这件事就由线来说明了。 */
+.ofai-agents-row:last-child { box-shadow: inset 0 -1px 0 var(--ofai-line-faint); }
+/* 行再高 4px：静息态的两行字（标题 + 摘要）在 40px 里偏挤，44 才是"能扫读"的高度 */
+.ofai-agents-row { min-height: 44px; padding: 8px; }
+
+/* ② 「复制」这类动作还是被画成了一个描边小方块（它带的类在别处有边框规则）。
+   这里按 `.ofai-conv` 前缀重写一次：文字按钮、无边框、静息淡、悬停亮。 */
+.ofai-conv .ofai-msg-action-btn {
+    border: 0;
+    background: transparent;
+    height: auto;
+    min-height: 0;
+    padding: 0;
+    color: var(--ofai-fg-subtle);
+    font-size: var(--ofai-fs-xs);
+    line-height: var(--ofai-lh-snug);
+}
+.ofai-conv .ofai-msg-action-btn:hover { color: var(--ofai-fg); background: transparent; }
+/* 复制成功后的短暂对号：图标形状由 pending.js 换成 check，这里让它沿用扩展的语义绿。
+   带满 .ofai-conv + 按钮两类 + 状态类，悬停时也不会被上面那条通用文字色盖回灰色。 */
+.ofai-conv .ofai-msg-action-btn.ofai-copy-btn.ofai-copy-ok,
+.ofai-conv .ofai-msg-action-btn.ofai-copy-btn.ofai-copy-ok:hover {
+    color: var(--ofai-accent);
+    background: transparent;
+}
+
+/* ③ 列表标记跟着正文色调走（`.ofai-msg-body li::marker` 那条在别处被盖掉了）*/
+.ofai-conv .ofai-msg-body li::marker { color: var(--ofai-fg-subtle); }
+/* ══════════════════════════════════════════════════════════════════════════════
+   ⑩ 按钮与图标（2026-11-29 第六轮）
+
+   上一版的"边距看起来乱"，有一半根因在这里：**按钮的尺寸由字决定，不由规矩决定**。
+   「固定 / 显示隐藏目录 / 刷新 / 取消 / 原文（带行号）」宽度各不相同，中文又压不进
+   24px 的控件高度，只好把行撑高、把标题挤成省略号，右边界永远对不齐。
+   现在：控件一律 24×24（图标）、行高一栏 36px、左右边界 12/16；全称进 title / aria-label。
+
+   三档按钮，别再造第四种：
+     · 图标按钮 `.ofai-icon-btn`（含 `.ofai-header-btn` + 图标）：24×24，透明底，hover 才亮
+     · 文字按钮（带字的 `.ofai-header-btn`）：高 24，左右 8，字 12
+     · 强调按钮 `.ofai-header-btn.ofai-switch-on`（标签栏之外）：强调色文字 + 淡强调底
+       （表示"现在是开的"；共用标题栏里的按钮不靠底色/字号变色表示状态）
+   ══════════════════════════════════════════════════════════════════════════════ */
+
+/* 图标本体：跟字号无关，永远用 currentColor + 1.8 描边（2 在小尺寸下显脏） */
+.ofai-ico {
+    width: 1em;
+    height: 1em;
+    flex: 0 0 auto;
+    stroke-width: 1.8;
+    vertical-align: -0.14em;
+    pointer-events: none;
+}
+
+/* 一档：图标按钮 */
+.ofai-agent-overlay .ofai-header-btn,
+.ofai-file-panel .ofai-header-btn,
+.ofai-file-col .ofai-header-btn,
+.ofai-tabbar .ofai-tabbar-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    height: 24px;
+    min-height: 0;
+    box-sizing: border-box;
+    padding: 0 8px;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--ofai-fg-muted);
+    font-family: inherit;
+    font-size: var(--ofai-fs-xs);
+    line-height: 1;
+    cursor: pointer;
+    transition: background-color var(--ofai-dur-fast) var(--ofai-ease-std),
+        color var(--ofai-dur-fast) var(--ofai-ease-std);
+}
+.ofai-agent-overlay .ofai-header-btn:hover,
+.ofai-file-panel .ofai-header-btn:hover,
+.ofai-file-col .ofai-header-btn:hover,
+.ofai-tabbar .ofai-tabbar-btn:hover {
+    background: var(--ofai-bg-hover);
+    color: var(--ofai-fg);
+}
+.ofai-agent-overlay .ofai-header-btn:active,
+.ofai-file-panel .ofai-header-btn:active,
+.ofai-tabbar .ofai-tabbar-btn:active { background: var(--ofai-bg-active); }
+.ofai-agent-overlay .ofai-header-btn:focus-visible,
+.ofai-file-panel .ofai-header-btn:focus-visible,
+.ofai-tabbar .ofai-tabbar-btn:focus-visible {
+    outline: none;
+    box-shadow: var(--ofai-ring);
+}
+
+/* 只有图标的那种：等方 24×24，不给左右内边距（否则图标会偏一格） */
+.ofai-icon-btn,
+.ofai-header-btn.ofai-icon-btn,
+.ofai-agent-overlay-close.ofai-icon-btn {
+    width: 24px;
+    padding: 0;
+    font-size: 15px;     /* 图标尺寸 = 1em，所以字号就是图标大小 */
+}
+
+/* 「现在是开的」：淡强调底 + 强调色只留给标签栏以外的开关按钮（隐藏目录等）。
+   标签栏里的自动换行、最大化/窗口化等共用窗口按钮：开/关或状态切换只改真实行为、
+   图标与 title / aria，不把静息按钮染成强调色，也不铺淡强调底。 */
+.ofai-header-btn.ofai-switch-on:not(.ofai-tabbar-btn) {
+    color: var(--ofai-accent);
+    background: var(--ofai-accent-soft);
+}
+.ofai-header-btn.ofai-switch-on:not(.ofai-tabbar-btn):hover {
+    color: var(--ofai-accent-hover);
+    background: var(--ofai-accent-soft);
+}
+/* shell.css 还留着更早的全局开关强调规则（含浅色专用背景）；标签栏内的按钮要用
+   这里的后置更高权重把它压回普通中性工具键。仅 hover 时给通用中性反馈，状态本身
+   永远不靠背景/字色。 */
+.ofai-agent-overlay .ofai-tabbar .ofai-tabbar-btn.ofai-switch-on,
+body.ofai-light .ofai-agent-overlay .ofai-tabbar .ofai-tabbar-btn.ofai-switch-on {
+    color: var(--ofai-fg-muted);
+    background: transparent;
+    border-color: transparent;
+    font-weight: 400;
+}
+.ofai-agent-overlay .ofai-tabbar .ofai-tabbar-btn.ofai-switch-on:hover,
+body.ofai-light .ofai-agent-overlay .ofai-tabbar .ofai-tabbar-btn.ofai-switch-on:hover {
+    color: var(--ofai-fg);
+    background: var(--ofai-bg-hover);
+}
+
+/* 面板的叉（关整块面板）：静息贴近背景，hover 才显成"危险"的红 —— 它不该抢注意力 */
+.ofai-agent-overlay-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 24px;
+    min-width: 24px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--ofai-fg-subtle);
+    border-radius: 4px;
+    font-size: 15px;
+    cursor: pointer;
+    transition: background-color var(--ofai-dur-fast) var(--ofai-ease-std),
+        color var(--ofai-dur-fast) var(--ofai-ease-std);
+}
+.ofai-agent-overlay-close:hover {
+    background: var(--ofai-danger-soft);
+    color: var(--ofai-danger);
+}
+
+/* ── 边距：一栏一套数，别一处一个 ────────────────────────────────────────────
+   工具条（含实例头）：左右 12 / 12，控件之间 6；
+   文件面板头：左右 12 / 12，标题与按钮之间自动推开；
+   列表行：左右 12，行内元素间距 8；
+   对话：左右 20。 */
+.ofai-tab-pane > .ofai-agent-overlay-head,
+.ofai-agent-overlay-panel > .ofai-agent-overlay-head {
+    padding: 0 12px;
+    gap: 6px;
+}
+.ofai-agent-overlay-head > .ofai-agent-overlay-actions { gap: 4px; }
+
+/* ── 文件预览：电脑端只留一条标签栏，不再重复下面的文件名/类型/大小整行 ──────────
+   下载、原文/预览、自动换行移到标签栏固定槽（固定按钮左边、最大化右边）；
+   手机端没有标签栏，仍走原来的 head，因此这里只在桌面媒体档隐藏。 */
+@media (min-width: 769px) and (pointer: fine) {
+    #ofai-file-overlay > .ofai-agent-overlay-panel > .ofai-agent-overlay-head { display: none; }
+    .ofai-tabbar-file-actions .ofai-agent-overlay-close { display: none; }
+}
+
+/* 固定按钮是 VS Code 式贴在标签上的悬浮动作，不占标题排版宽度：
+   · 未固定且鼠标不在标签上：绝对定位、宽度 0、不可见，不推字也不留空白占位。
+   · 鼠标悬浮未固定标签：按钮浮在标签左侧标题上方，用与活动标签同色的实底盖住
+     被压住的那一小段标题（宽度仍不为文字让位）；移出标签即消失。
+   · 一次性动作：点过就固定当前这一条文件标签，固定态与按钮自身都在这里隐藏；没有“取消固定”
+     的反向点击。固定状态逐标签保存：从固定标签新开的文件仍可单独再固定，不继承全局开关。 */
+.ofai-tabbar .ofai-tab.ofai-tab-pin-host { position: relative; }
+.ofai-tabbar .ofai-tab.ofai-tab-pin-host > .ofai-tabbar-pin {
+    position: absolute; left: 4px; top: 50%; z-index: 2;
+    transform: translateY(-50%);
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 0; min-width: 0; max-width: 0; height: 20px;
+    padding: 0; margin: 0; border: 0; overflow: hidden;
+    opacity: 0; visibility: hidden; pointer-events: none;
+    background: var(--ofai-bg); color: var(--ofai-fg-muted);
+}
+.ofai-tabbar .ofai-tabbar-btn.ofai-tabbar-pin.ofai-switch-on { display: none !important; }
+/* 当前活动的是子 agent 时没有“当前文件标签”可固定，按钮不留在别人的动作栏里。 */
+.ofai-tabbar:not(.ofai-tabbar-file) > .ofai-tabbar-actions > .ofai-tabbar-pin { display: none; }
+@media (hover: hover) and (pointer: fine) {
+    .ofai-tabbar .ofai-tab.ofai-tab-pin-host:hover > .ofai-tabbar-pin:not(.ofai-switch-on) {
+        width: 20px; min-width: 20px; max-width: 20px;
+        opacity: 1; visibility: visible; pointer-events: auto;
+    }
+    .ofai-tabbar .ofai-tab.ofai-tab-pin-host:hover > .ofai-tabbar-pin:not(.ofai-switch-on):hover {
+        background: var(--ofai-bg-hover); color: var(--ofai-fg);
+    }
+}
+
+/* 文件动作槽 / 每个文件实例自己的动作组都是透明布局盒：子按钮直接参与
+   标签栏动作区的同一条 flex 行，间距、高度和右上三颗内置键完全一致。 */
+.ofai-tabbar-file-actions,
+.ofai-file-actions { display: contents; }
+.ofai-tabbar:not(.ofai-tabbar-file) > .ofai-tabbar-actions > .ofai-tabbar-file-actions { display: none; }
+.ofai-tabbar-file-actions:empty { display: none; }
+
+.ofai-file-hdr {
+    padding: 8px 12px 6px;
+    gap: 4px;
+    align-items: center;
+}
+.ofai-file-hdr > span:first-child {
+    font-size: var(--ofai-fs-sm);
+    font-weight: var(--ofai-fw-medium);
+    color: var(--ofai-fg-muted);
+    letter-spacing: .01em;
+}
+
+.ofai-file-row { padding-left: 12px; padding-right: 8px; }
+.ofai-agents-row { padding: 8px 12px; }
+.ofai-conv { padding: 18px 20px 16px; }
+
+/* ── 对话流窗口化：间距从 gap 搬进每条消息的 padding-bottom ────────────────────
+   为什么必须搬：窗口化以后容器里多了两块垫片（.ofai-vpad），容器的 `gap: 20px`
+   会给垫片也各加 20px —— 垫片高度就不再等于"没画的那几行"，滚动条越滚越歪、
+   滚不到底。搬到每条消息自己的内边距上，行高就自包含了，垫片算多少就是多少。
+
+   ⚠️ 必须钉死在 `#ofai-conv` 上：文件预览正文（.ofai-conv.ofai-file-preview-body）、
+   子 Agent 浮层（.ofai-conv.ofai-agent-overlay-conv）也复用了 .ofai-conv 这个类，
+   但它们是**另一套排版**，不该被这条规则动。用 id 限定就不会误伤。 */
+#ofai-conv { gap: 0; }
+#ofai-conv > *:not(.ofai-vpad) { padding-bottom: 20px; }
+
+/* 标签栏：右边界和工具条同一条竖线（12），标签自身 4/8 内边距 */
+.ofai-tabbar { padding: 0 6px; }
+.ofai-tabbar-actions { gap: 2px; padding-left: 6px; }
+/* ── ⑩.5 浮动窗：静态声明自己的合成层 ────────────────────────────────────────
+   拖动时只写 transform，但如果不预先声明 will-change，浏览器要等第一次移动才现建层 +
+   栅格化整块面板（1120×840、实测 2600 个节点），那一帧必掉。
+   悬浮球（#ofai-float-btn）和侧栏（#ofai-sidebar）早就是这么写的，这里补齐同一件事。
+   只加在浮动态（.ofai-fw）上：停靠态那块面板从来不被拖，白占一层显存没意义。 */
+.ofai-agent-overlay.ofai-fw > .ofai-agent-overlay-panel {
+    will-change: transform;
+    backface-visibility: hidden;
+}
+/* ── ⑪ 两处"看着不对"的收尾（第六轮）──────────────────────────────────────── */
+
+/* 文件面板头必须**一行**：标题吃掉剩余宽度，三颗图标贴右边，垂直居中。
+   原来它是 `display:flex; justify-content:space-between` 且没给标题 `flex:1`，
+   加上图标按钮之后被挤成"标题一行、按钮一行"—— 两行的高度差就是这么来的。 */
+.ofai-file-hdr {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 2px;
+    padding: 8px 12px 6px;
+}
+.ofai-file-hdr > span:first-child {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: var(--ofai-fs-sm);
+    font-weight: var(--ofai-fw-medium);
+    color: var(--ofai-fg-muted);
+}
+/* 这三颗是纯图标：等方 24、字号 15（字号 = 图标大小，见 .ofai-ico 的 1em） */
+.ofai-file-hdr .ofai-header-btn {
+    flex: 0 0 auto;
+    width: 24px;
+    padding: 0;
+    font-size: 15px;
+}
+
+/* 工具条里的动作之间留 6px：15px 的图标挨着 4px 太挤，看不出是两个按钮 */
+.ofai-agent-overlay-head > .ofai-agent-overlay-actions { gap: 6px; }
+/* 列（`.ofai-filecol`）里那条 `flex-wrap: wrap` 是历史包袱（当年为了让三颗文字按钮
+   换行）。现在按钮是 24px 图标，一行放得下 —— 必须用**同深度**选择器把它改回来，
+   否则标题独占一行、图标掉到第二行，就是"边距看着乱"的那两行高度差。 */
+.ofai-file-panel.ofai-filecol .ofai-file-hdr {
+    flex-wrap: nowrap;
+    gap: 2px;
+}
+.ofai-file-panel.ofai-filecol .ofai-file-hdr > span:first-child {
+    flex: 1 1 auto;
+}
+/* 跳转落点那一行的高亮（ui/file-preview.js 的 滚到行 加的类）。
+   为什么不用 outline：代码行是 inline 级别的 span，outline 会贴着字跑，看着像选字；
+   底色 + 左侧竖条才像"这一行被标出来了"，而且不影响行高。
+   必须带 #ofai-file-overlay 前缀和 !important：panel.css 的预览免疫层以
+   `#ofai-file-overlay .ofai-fpv-code * { background:transparent!important }` 压过酒馆主题，
+   旧的两类选择器压不过它，类虽加上了却看不见高亮。 */
+#ofai-file-overlay .ofai-fpv-code .ofai-fpv-line.ofai-fpv-hit {
+    background: color-mix(in srgb, var(--ofai-accent, #6ea8fe) 22%, transparent) !important;
+    box-shadow: inset 3px 0 0 var(--ofai-accent, #6ea8fe) !important;
+    border-radius: 3px !important;
+}
+/* Markdown 渲染视图的落点：命中的是渲染后的块（标题/段落/列表项/表格行/代码块），
+   不是带行号的 .ofai-fpv-line。特异性比 panel.css 的预览免疫层高，故能盖回底色。 */
+#ofai-file-overlay .ofai-fpv-md .ofai-fpv-hit {
+    background: color-mix(in srgb, var(--ofai-accent, #6ea8fe) 18%, transparent) !important;
+    box-shadow: inset 3px 0 0 var(--ofai-accent, #6ea8fe) !important;
+    border-radius: 4px !important;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   浏览器式窗口 chrome 与紧凑密度（v2.5.56）
+   ──────────────────────────────────────────────────────────────────────────
+   界面规范依据：
+     · Windows 11 / Fluent：顶级窗口圆角 8、控件 4；对齐/最大化时窗口角 0。
+     · Fluent 2：4px 基准间距（允许 2px 细调）；小控件 24px 高。
+     · WCAG 2.5.8 AA：指针目标至少 24×24 CSS px —— 压缩留白，不把按钮压到 24 以下。
+     · Chromium Compact Mode：标签栏 41→38 / 标签 35→31；这里取更紧的
+       常规标签 24 高、标题栏 24（最大化）/ 32（窗口化含 8px 拖动带）。
+   只作用于桌面浮层：手机端原有整屏工具条与触控尺寸不动。
+   ══════════════════════════════════════════════════════════════════════════ */
+@media (min-width: 769px) and (pointer: fine) {
+    /* 窗口外形：窗口化 8px 圆角（原 16）；最大化贴满视口、直角无边框无投影。 */
+    .ofai-agent-overlay.ofai-agent-overlay-modal > .ofai-agent-overlay-panel,
+    .ofai-agent-overlay.ofai-fw:not(.ofai-fw-max) > .ofai-agent-overlay-panel { border-radius: 8px; }
+    .ofai-agent-overlay.ofai-fw.ofai-fw-max > .ofai-agent-overlay-panel {
+        /* focus/light 主题的浮窗阴影规则带更高特异性的组合；最大化必须压掉全部投影。 */
+        border-radius: 0; border: 0; box-shadow: none !important;
+    }
+
+    /* 窗口化外圈留白 8px；标签栏顶部再留 8px 纯拖动带（与标签文字无关的空白区）。
+       最大化/停靠则标签栏高就是标签高，标签顶住 y=0，不留顶部边距。 */
+    .ofai-agent-overlay.ofai-agent-overlay-modeless {
+        padding: 8px;
+    }
+    .ofai-agent-overlay.ofai-agent-overlay-modeless > .ofai-agent-overlay-panel {
+        height: min(calc(100dvh - 16px), 1200px);
+    }
+    .ofai-agent-overlay .ofai-agent-overlay-panel > .ofai-tabbar {
+        height: 24px; min-height: 24px;
+        padding: 0 4px; gap: 2px;
+    }
+    .ofai-agent-overlay.ofai-fw:not(.ofai-fw-max) > .ofai-agent-overlay-panel > .ofai-tabbar {
+        height: 32px; min-height: 32px;
+        padding: 8px 4px 0;
+    }
+    .ofai-agent-overlay.ofai-fw.ofai-fw-max > .ofai-agent-overlay-panel > .ofai-tabbar {
+        padding-top: 0;
+        border-radius: 0;
+    }
+
+    /* 标签：24px 高、紧凑 6px 横内边距、2px 图文间隔、4px 顶圆角。
+       活动标签仍白底与正文连通；非活动透出 chrome 带，像浏览器标签。 */
+    .ofai-agent-overlay .ofai-tabbar .ofai-tab {
+        height: 24px; padding: 0 6px; gap: 2px; border-radius: 4px 4px 0 0;
+    }
+    /* 动作键：全部 24×24 方形（WCAG 最低目标），图标间不再用 2/4px 空隙堆宽。 */
+    .ofai-agent-overlay .ofai-tabbar .ofai-tabbar-btn {
+        width: 24px; min-width: 24px; height: 24px; padding: 0; gap: 0; border-radius: 4px;
+    }
+    .ofai-agent-overlay .ofai-tabbar .ofai-tabbar-actions {
+        align-items: flex-end; gap: 0; padding-left: 2px; padding-bottom: 0;
+        /* 与活动标签的 margin-bottom:-1 同一手法：按钮底沿压过标签栏下边线 1px。 */
+        margin-bottom: -1px;
+    }
+
+    /* 文件外壳先归零：共用滚动容器原来还有 20px 四周留白，会把下面所有收紧又垫回去。
+       pane 顶到标签栏下缘，正文自己只留 4px。 */
+    #ofai-file-overlay #ofai-file-common-conv { padding: 0; gap: 0; }
+    /* 文件正文：窗口化原来四边 8/10/10 → 4；停靠态原来 20/24/28 → 4。
+       外层 8px 圆角 + 4px 留白 + 内层 4px 圆角 = 同心圆角，内容占满但不顶边。 */
+    #ofai-file-overlay .ofai-agent-overlay-panel .ofai-tab-pane > .ofai-file-preview-body {
+        padding: 4px; gap: 2px;
+    }
+    #ofai-file-overlay .ofai-fpv-code .ofai-fpv-scroll { border-radius: 4px !important; }
+    #ofai-file-overlay .ofai-fpv-img-wrap { gap: 4px; }
+    #ofai-file-overlay .ofai-fpv-img-wrap img.ofai-fpv-img-fit,
+    #ofai-file-overlay .ofai-fpv-img-scroll { border-radius: 4px; }
+
+    /* Markdown 仍是可读的 15px / 1.72 行高 / 40em 量度（不为“紧凑”牺牲阅读），
+       只压块与块之间的节奏和代码/表格/图片容器的留白与圆角。 */
+    #ofai-file-overlay .ofai-fpv-md p { margin-bottom: .62em !important; }
+    #ofai-file-overlay .ofai-fpv-md h1,
+    #ofai-file-overlay .ofai-fpv-md h2,
+    #ofai-file-overlay .ofai-fpv-md h3,
+    #ofai-file-overlay .ofai-fpv-md h4,
+    #ofai-file-overlay .ofai-fpv-md h5,
+    #ofai-file-overlay .ofai-fpv-md h6 { margin: .9em 0 .34em !important; }
+    #ofai-file-overlay .ofai-fpv-md h1 { margin-top: .15em !important; }
+    #ofai-file-overlay .ofai-fpv-md ul,
+    #ofai-file-overlay .ofai-fpv-md ol { margin: .34em 0 .58em !important; }
+    #ofai-file-overlay .ofai-fpv-md li { margin: .14em 0 !important; }
+    #ofai-file-overlay .ofai-fpv-md li > ul,
+    #ofai-file-overlay .ofai-fpv-md li > ol { margin: .14em 0 !important; }
+    #ofai-file-overlay .ofai-fpv-md blockquote { margin: .55em 0 !important; padding-left: 10px !important; }
+    #ofai-file-overlay .ofai-fpv-md pre {
+        margin: .55em 0 .7em !important;
+        padding: 8px 10px !important;
+        border-radius: 4px !important;
+    }
+    #ofai-file-overlay .ofai-fpv-md table { margin: .55em 0 .72em !important; }
+    #ofai-file-overlay .ofai-fpv-md th,
+    #ofai-file-overlay .ofai-fpv-md td { padding: 4px 10px 4px 0 !important; }
+    #ofai-file-overlay .ofai-fpv-md hr { margin: 1em 0 !important; }
+    #ofai-file-overlay .ofai-fpv-md img { border-radius: 4px !important; }
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   桌面窗口 chrome：右上角系统键 + 窗口关闭 + 托盘（v2.5.62）
+   ──────────────────────────────────────────────────────────────────────────
+   · 只有“窗口化浮动窗”（ofai-fw:not(max)）把动作组提到顶部右侧的窗口控制带，
+     给标题/标签留下左下，保持紧凑条目的高度不变。最大化仍贴顶，停靠仍按原样。
+   · 共用窗口叉放在最右（Windows 顺序），旧的在文件动作槽或子 Agent 实例头里的叉
+     在桌面隐藏，避免两枚叉；手机端标签栏本来不出现，原有关闭入口不动。
+   · 托盘按钮在侧栏右上，与文件夹/设置/最小化同组；菜单读取真实主题变量，绝不铺底。
+   ══════════════════════════════════════════════════════════════════════════ */
+#ofai-sidebar .ofai-header > .ofai-header-btns > .ofai-script-run-btn:not(.ofai-is-running) {
+    display: none !important;
+}
+
+.ofai-window-tray-btn { position: relative; }
+.ofai-window-tray-btn.ofai-has-windows { color: var(--ofai-fg); }
+.ofai-window-tray-btn[data-count]:not([data-count="0"])::after {
+    content: attr(data-count);
+    position: absolute; top: -3px; right: -3px;
+    min-width: 14px; height: 14px; padding: 0 3px; box-sizing: border-box;
+    border-radius: 7px; background: var(--ofai-accent); color: #fff;
+    font-size: 9px; line-height: 14px; text-align: center;
+    font-variant-numeric: tabular-nums; pointer-events: none;
+}
+.ofai-window-tray-menu {
+    position: fixed; z-index: 2147483500;
+    width: 260px; max-width: calc(100vw - 16px); box-sizing: border-box;
+    padding: 4px;
+    background: var(--ofai-bg-elevated); color: var(--ofai-fg);
+    border: 1px solid var(--ofai-line-strong); border-radius: 8px;
+    box-shadow: var(--ofai-shadow-3);
+    font-family: var(--ofai-font-sans);
+}
+.ofai-window-tray-menu[hidden] { display: none !important; }
+.ofai-window-tray-item {
+    display: flex; align-items: center; gap: 2px;
+    min-width: 0; border-radius: 4px;
+}
+.ofai-window-tray-item:hover { background: var(--ofai-bg-hover); }
+.ofai-window-tray-open {
+    flex: 1 1 auto; min-width: 0; height: 36px; box-sizing: border-box;
+    display: flex; align-items: center; gap: 8px;
+    padding: 4px 6px 4px 8px; border: 0; border-radius: 4px;
+    background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.ofai-window-tray-open:focus-visible,
+.ofai-window-tray-close:focus-visible { outline: none; box-shadow: var(--ofai-ring); }
+.ofai-window-tray-icon {
+    flex: 0 0 16px; width: 16px; height: 16px;
+    display: inline-grid; place-items: center; color: var(--ofai-accent);
+}
+.ofai-window-tray-icon svg { display: block; }
+.ofai-window-tray-text { display: flex; flex-direction: column; min-width: 0; gap: 1px; flex: 1 1 auto; }
+.ofai-window-tray-title {
+    min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    font-size: var(--ofai-text-sm); font-weight: 500; line-height: 16px; color: var(--ofai-fg-strong);
+}
+.ofai-window-tray-meta {
+    min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    font-size: var(--ofai-text-2xs); line-height: 13px; color: var(--ofai-fg-muted);
+    font-variant-numeric: tabular-nums;
+}
+.ofai-window-tray-close {
+    flex: 0 0 24px; width: 24px; height: 24px; padding: 0; margin-right: 3px;
+    display: inline-grid; place-items: center;
+    border: 0; border-radius: 4px; background: transparent;
+    color: var(--ofai-fg-subtle); cursor: pointer;
+}
+.ofai-window-tray-close:hover { color: var(--ofai-danger); background: var(--ofai-danger-soft); }
+.ofai-window-tray-close svg { display: block; }
+
+@media (min-width: 769px) and (pointer: fine) {
+    .ofai-agent-overlay.ofai-fw:not(.ofai-fw-max) .ofai-tabbar .ofai-tabbar-actions {
+        align-self: flex-start; align-items: flex-start;
+        /* 32px 窗口化标题栏：顶部8px仅供标签/拖动带；动作键不再贴顶，向上抵消4px后
+           24px按钮落在 y=13..37，上下各留4px，与标题栏中心线同高。 */
+        margin-top: -4px; margin-bottom: 0;
+    }
+    .ofai-agent-overlay .ofai-tabbar .ofai-tabbar-close:hover {
+        color: var(--ofai-danger); background: var(--ofai-danger-soft);
+    }
+    .ofai-agent-overlay .ofai-tab-pane > .ofai-agent-overlay-head .ofai-agent-overlay-close {
+        display: none;
+    }
+}
