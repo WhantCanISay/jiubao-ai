@@ -1,0 +1,3 @@
+0001-sh-conf.patch
+0002-poison-system-directories.patch
+0003-PR27597-nios-assertion-fail-in-nios2_elf32_install_i.patch

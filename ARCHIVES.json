@@ -1,0 +1,540 @@
+{
+  "schema": "jiubao-linux-source-release-assets-v1",
+  "release": "v1.0.0",
+  "extractedRoot": "jiubao-linux-source-1.0.0",
+  "note": "All upstream archive bytes are in the two Release assets, not in Git. Extract both assets into the same directory, then run scripts/verify_sources.py against the extracted root.",
+  "assetCount": 2,
+  "archiveCount": 73,
+  "archiveBytes": 740448571,
+  "assets": [
+    {
+      "name": "jiubao-1.0.0-buildroot-inputs.tar.gz",
+      "path": "sources/jiubao-1.0.0-buildroot-inputs.tar.gz",
+      "bytes": 398047623,
+      "sha256": "d1241a4dd694c3db027aaa50e20b1cbaf540238de08ef2dd038a1a6a54ce45ee",
+      "rawArchiveCount": 50,
+      "rawBytes": 398404216
+    },
+    {
+      "name": "jiubao-1.0.0-bootlin-sources.tar.gz",
+      "path": "sources/jiubao-1.0.0-bootlin-sources.tar.gz",
+      "bytes": 342120816,
+      "sha256": "8d2492de8bbd17285bdca38df75bf6c1fe8dc0634220a81f848cf87fe0e8716c",
+      "rawArchiveCount": 23,
+      "rawBytes": 342044355
+    }
+  ],
+  "archives": [
+    {
+      "path": "bootlin/sources/autoconf-2.72/autoconf-2.72.tar.xz",
+      "group": "bootlin-component",
+      "bytes": 1389680,
+      "sha256": "ba885c1319578d6c94d46e9b0dceb4014caafe2490e437a0dbca3f270a223f5a",
+      "asset": "jiubao-1.0.0-bootlin-sources.tar.gz"
+    },
+    {
+      "path": "bootlin/sources/autoconf-archive-2023.02.20/autoconf-archive-2023.02.20.tar.xz",
+      "group": "bootlin-component",
+      "bytes": 678184,
+      "sha256": "71d4048479ae28f1f5794619c3d72df9c01df49b1c628ef85fde37596dc31a33",
+      "asset": "jiubao-1.0.0-bootlin-sources.tar.gz"
+    },
+    {
+      "path": "bootlin/sources/automake-1.16.5/automake-1.16.5.tar.xz",
+      "group": "bootlin-component",
+      "bytes": 1601740,
+      "sha256": "f01d58cd6d9d77fbdca9eb4bbd5ead1988228fdb73d6f7a201f5f8d6b118b469",
+      "asset": "jiubao-1.0.0-bootlin-sources.tar.gz"
+    },
+    {
+      "path": "bootlin/sources/binutils-2.42/binutils-2.42.tar.xz",
+      "group": "bootlin-component",
+      "bytes": 27567160,
+      "sha256": "f6e4d41fd5fc778b06b7891457b3620da5ecea1006c6a4a41ae998109f85a800",
+      "asset": "jiubao-1.0.0-bootlin-sources.tar.gz"
+    },
+    {
+      "path": "bootlin/sources/bison-3.8.2/bison-3.8.2.tar.xz",
+      "group": "bootlin-component",
+      "bytes": 2817324,
+      "sha256": "9bba0214ccf7f1079c5d59210045227bcf619519840ebfa80cd3849cff5a5bf2",
+      "asset": "jiubao-1.0.0-bootlin-sources.tar.gz"
+    },
+    {
+      "path": "bootlin/sources/buildroot/buildroot-toolchains-2024.02.1.tar.gz",
+      "group": "bootlin-recipe",
+      "bytes": 6505781,
+      "sha256": "091186c518e3bb54229746951889ea46ad6f8c5710502b261c844fca96e85e71",
+      "asset": "jiubao-1.0.0-bootlin-sources.tar.gz"
+    },
+    {
+      "path": "bootlin/sources/expat-2.6.0/expat-2.6.0.tar.xz",
+      "group": "bootlin-component",
+      "bytes": 483448,
+      "sha256": "cb5f5a8ea211e1cabd59be0a933a52e3c02cc326e86a4d387d8d218e7ee47a3e",
+      "asset": "jiubao-1.0.0-bootlin-sources.tar.gz"
+    },
+    {
+      "path": "bootlin/sources/gcc-final-13.2.0/gcc-13.2.0.tar.xz",
+      "group": "bootlin-component",
+      "bytes": 87858592,
+      "sha256": "e275e76442a6067341a27f04c5c6b83d8613144004c0413528863dc6b5c743da",
+      "asset": "jiubao-1.0.0-bootlin-sources.tar.gz"
+    },
+    {
+      "path": "bootlin/sources/gdb-14.1/gdb-14.1.tar.xz",
+      "group": "bootlin-component",
+      "bytes": 24108624,
+      "sha256": "d66df51276143451fcbff464cc8723d68f1e9df45a6a2d5635a54e71643edb80",
+      "asset": "jiubao-1.0.0-bootlin-sources.tar.gz"
+    },
+    {
+      "path": "bootlin/sources/gmp-6.3.0/gmp-6.3.0.tar.xz",
+      "group": "bootlin-component",
+      "bytes": 2094196,
+      "sha256": "a3c2b80201b89e68616f4ad30bc66aee4927c3ce50e33929ca819d5c43538898",
+      "asset": "jiubao-1.0.0-bootlin-sources.tar.gz"
+    },
+    {
+      "path": "bootlin/sources/libffi-3.4.4/libffi-3.4.4.tar.gz",
+      "group": "bootlin-component",
+      "bytes": 1362394,
+      "sha256": "d66c56ad259a82cf2a9dfc408b32bf5da52371500b84745f7fb8b645712df676",
+      "asset": "jiubao-1.0.0-bootlin-sources.tar.gz"
+    },
+    {
+      "path": "bootlin/sources/libiberty-2.41/binutils-2.41.tar.xz",
+      "group": "bootlin-component",
+      "bytes": 26765692,
+      "sha256": "ae9a5789e23459e59606e6714723f2d3ffc31c03174191ef0d015bdf06007450",
+      "asset": "jiubao-1.0.0-bootlin-sources.tar.gz"
+    },
+    {
+      "path": "bootlin/sources/libtool-2.4.6/libtool-2.4.6.tar.xz",
+      "group": "bootlin-component",
+      "bytes": 973080,
+      "sha256": "7c87a8c2c8c0fc9cd5019e402bed4292462d00a718a7cd5f11218153bf28b26f",
+      "asset": "jiubao-1.0.0-bootlin-sources.tar.gz"
+    },
+    {
+      "path": "bootlin/sources/libzlib-1.3.1/zlib-1.3.1.tar.xz",
+      "group": "bootlin-component",
+      "bytes": 1305740,
+      "sha256": "38ef96b8dfe510d42707d9c781877914792541133e1870841463bfa73f883e32",
+      "asset": "jiubao-1.0.0-bootlin-sources.tar.gz"
+    },
+    {
+      "path": "bootlin/sources/linux-headers-5.15.149/linux-5.15.149.tar.xz",
+      "group": "bootlin-component",
+      "bytes": 126620400,
+      "sha256": "bd84809a367eb400eb04e0e70294e6ba12fc03b6bfb5a7dfaca548f8947501b0",
+      "asset": "jiubao-1.0.0-bootlin-sources.tar.gz"
+    },
+    {
+      "path": "bootlin/sources/m4-1.4.19/m4-1.4.19.tar.xz",
+      "group": "bootlin-component",
+      "bytes": 1654908,
+      "sha256": "63aede5c6d33b6d9b13511cd0be2cac046f2e70fd0a07aa9573a04a82783af96",
+      "asset": "jiubao-1.0.0-bootlin-sources.tar.gz"
+    },
+    {
+      "path": "bootlin/sources/mpc-1.2.1/mpc-1.2.1.tar.gz",
+      "group": "bootlin-component",
+      "bytes": 838731,
+      "sha256": "17503d2c395dfcf106b622dc142683c1199431d095367c6aacba6eec30340459",
+      "asset": "jiubao-1.0.0-bootlin-sources.tar.gz"
+    },
+    {
+      "path": "bootlin/sources/mpfr-4.1.1/mpfr-4.1.1.tar.xz",
+      "group": "bootlin-component",
+      "bytes": 1429836,
+      "sha256": "ffd195bd567dbaffc3b98b23fd00aad0537680c9896171e44fe3ff79e28ac33d",
+      "asset": "jiubao-1.0.0-bootlin-sources.tar.gz"
+    },
+    {
+      "path": "bootlin/sources/ncurses-6.4-20230603/ncurses-6.4-20230603.tar.gz",
+      "group": "bootlin-component",
+      "bytes": 3520718,
+      "sha256": "b0910671694c2c8377f579eea68477a15d67bd20ddd4b29328cfe15c62c7b3fd",
+      "asset": "jiubao-1.0.0-bootlin-sources.tar.gz"
+    },
+    {
+      "path": "bootlin/sources/patchelf-0.13/patchelf-0.13.tar.bz2",
+      "group": "bootlin-component",
+      "bytes": 172499,
+      "sha256": "4c7ed4bcfc1a114d6286e4a0d3c1a90db147a4c3adda1814ee0eee0f9ee917ed",
+      "asset": "jiubao-1.0.0-bootlin-sources.tar.gz"
+    },
+    {
+      "path": "bootlin/sources/pkgconf-1.6.3/pkgconf-1.6.3.tar.xz",
+      "group": "bootlin-component",
+      "bytes": 291216,
+      "sha256": "61f0b31b0d5ea0e862b454a80c170f57bad47879c0c42bd8de89200ff62ea210",
+      "asset": "jiubao-1.0.0-bootlin-sources.tar.gz"
+    },
+    {
+      "path": "bootlin/sources/python3-3.11.8/Python-3.11.8.tar.xz",
+      "group": "bootlin-component",
+      "bytes": 20041256,
+      "sha256": "9e06008c8901924395bc1da303eac567a729ae012baa182ab39269f650383bb3",
+      "asset": "jiubao-1.0.0-bootlin-sources.tar.gz"
+    },
+    {
+      "path": "bootlin/sources/uclibc-1.0.45/uClibc-ng-1.0.45.tar.xz",
+      "group": "bootlin-component",
+      "bytes": 1963156,
+      "sha256": "c2f4c6b6e19d7c9c226992a3746efd7ab932040463c15ee0bc8f4132b5777ac4",
+      "asset": "jiubao-1.0.0-bootlin-sources.tar.gz"
+    },
+    {
+      "path": "buildroot/dl/acl/acl-2.3.2.tar.xz",
+      "group": "buildroot-dl",
+      "bytes": 371680,
+      "sha256": "97203a72cae99ab89a067fe2210c1cbf052bc492b479eca7d226d9830883b0bd",
+      "asset": "jiubao-1.0.0-buildroot-inputs.tar.gz"
+    },
+    {
+      "path": "buildroot/dl/attr/attr-2.5.2.tar.xz",
+      "group": "buildroot-dl",
+      "bytes": 334180,
+      "sha256": "f2e97b0ab7ce293681ab701915766190d607a1dba7fae8a718138150b700a70b",
+      "asset": "jiubao-1.0.0-buildroot-inputs.tar.gz"
+    },
+    {
+      "path": "buildroot/dl/autoconf-archive/autoconf-archive-2023.02.20.tar.xz",
+      "group": "buildroot-dl",
+      "bytes": 678184,
+      "sha256": "71d4048479ae28f1f5794619c3d72df9c01df49b1c628ef85fde37596dc31a33",
+      "asset": "jiubao-1.0.0-buildroot-inputs.tar.gz"
+    },
+    {
+      "path": "buildroot/dl/autoconf/autoconf-2.72.tar.xz",
+      "group": "buildroot-dl",
+      "bytes": 1389680,
+      "sha256": "ba885c1319578d6c94d46e9b0dceb4014caafe2490e437a0dbca3f270a223f5a",
+      "asset": "jiubao-1.0.0-buildroot-inputs.tar.gz"
+    },
+    {
+      "path": "buildroot/dl/automake/automake-1.16.5.tar.xz",
+      "group": "buildroot-dl",
+      "bytes": 1601740,
+      "sha256": "f01d58cd6d9d77fbdca9eb4bbd5ead1988228fdb73d6f7a201f5f8d6b118b469",
+      "asset": "jiubao-1.0.0-buildroot-inputs.tar.gz"
+    },
+    {
+      "path": "buildroot/dl/bison/bison-3.8.2.tar.xz",
+      "group": "buildroot-dl",
+      "bytes": 2817324,
+      "sha256": "9bba0214ccf7f1079c5d59210045227bcf619519840ebfa80cd3849cff5a5bf2",
+      "asset": "jiubao-1.0.0-buildroot-inputs.tar.gz"
+    },
+    {
+      "path": "buildroot/dl/busybox/busybox-1.36.1.tar.bz2",
+      "group": "buildroot-dl",
+      "bytes": 2525473,
+      "sha256": "b8cc24c9574d809e7279c3be349795c5d5ceb6fdf19ca709f80cde50e47de314",
+      "asset": "jiubao-1.0.0-buildroot-inputs.tar.gz"
+    },
+    {
+      "path": "buildroot/dl/ed/ed-1.20.2.tar.lz",
+      "group": "buildroot-dl",
+      "bytes": 69182,
+      "sha256": "65fec7318f48c2ca17f334ac0f4703defe62037bb13cc23920de077b5fa24523",
+      "asset": "jiubao-1.0.0-buildroot-inputs.tar.gz"
+    },
+    {
+      "path": "buildroot/dl/expat/expat-2.6.2.tar.xz",
+      "group": "buildroot-dl",
+      "bytes": 485236,
+      "sha256": "ee14b4c5d8908b1bec37ad937607eab183d4d9806a08adee472c3c3121d27364",
+      "asset": "jiubao-1.0.0-buildroot-inputs.tar.gz"
+    },
+    {
+      "path": "buildroot/dl/fakeroot/fakeroot_1.34.orig.tar.gz",
+      "group": "buildroot-dl",
+      "bytes": 571338,
+      "sha256": "5727f16d8903792588efa7a9f8ef8ce71f8756e746b62e45162e7735662e56bb",
+      "asset": "jiubao-1.0.0-buildroot-inputs.tar.gz"
+    },
+    {
+      "path": "buildroot/dl/flex/flex-2.6.4.tar.gz",
+      "group": "buildroot-dl",
+      "bytes": 1419096,
+      "sha256": "e87aae032bf07c26f85ac0ed3250998c37621d95f8bd748b31f15b33c45ee995",
+      "asset": "jiubao-1.0.0-buildroot-inputs.tar.gz"
+    },
+    {
+      "path": "buildroot/dl/gettext-tiny/gettext-0.22.4.tar.xz",
+      "group": "buildroot-dl",
+      "bytes": 10255384,
+      "sha256": "29217f1816ee2e777fa9a01f9956a14139c0c23cc1b20368f06b2888e8a34116",
+      "asset": "jiubao-1.0.0-buildroot-inputs.tar.gz"
+    },
+    {
+      "path": "buildroot/dl/gettext-tiny/gettext-tiny-0.3.2.tar.gz",
+      "group": "buildroot-dl",
+      "bytes": 295387,
+      "sha256": "29cc165e27e83d2bb3760118c2368eadab550830d962d758e51bd36eb860f383",
+      "asset": "jiubao-1.0.0-buildroot-inputs.tar.gz"
+    },
+    {
+      "path": "buildroot/dl/iputils/iputils-20240117.tar.gz",
+      "group": "buildroot-dl",
+      "bytes": 549082,
+      "sha256": "7ed46e876e4157e1d20c40ec945e1ce0f3af3b10b5f6373e423135c6f22cd116",
+      "asset": "jiubao-1.0.0-buildroot-inputs.tar.gz"
+    },
+    {
+      "path": "buildroot/dl/joe/joe-4.6.tar.gz",
+      "group": "buildroot-dl",
+      "bytes": 1895046,
+      "sha256": "495a0a61f26404070fe8a719d80406dc7f337623788e445b92a9f6de512ab9de",
+      "asset": "jiubao-1.0.0-buildroot-inputs.tar.gz"
+    },
+    {
+      "path": "buildroot/dl/kmod/kmod-31.tar.xz",
+      "group": "buildroot-dl",
+      "bytes": 570936,
+      "sha256": "f5a6949043cc72c001b728d8c218609c5a15f3c33d75614b78c79418fcf00d80",
+      "asset": "jiubao-1.0.0-buildroot-inputs.tar.gz"
+    },
+    {
+      "path": "buildroot/dl/libcurl/curl-8.7.1.tar.xz",
+      "group": "buildroot-dl",
+      "bytes": 2707016,
+      "sha256": "6fea2aac6a4610fbd0400afb0bcddbe7258a64c63f1f68e5855ebc0c659710cd",
+      "asset": "jiubao-1.0.0-buildroot-inputs.tar.gz"
+    },
+    {
+      "path": "buildroot/dl/libevent/libevent-2.1.12-stable.tar.gz",
+      "group": "buildroot-dl",
+      "bytes": 1100847,
+      "sha256": "92e6de1be9ec176428fd2367677e61ceffc2ee1cb119035037a27d346b0403bb",
+      "asset": "jiubao-1.0.0-buildroot-inputs.tar.gz"
+    },
+    {
+      "path": "buildroot/dl/libffi/libffi-3.4.6.tar.gz",
+      "group": "buildroot-dl",
+      "bytes": 1391684,
+      "sha256": "b0dea9df23c863a7a50e825440f3ebffabd65df1497108e5d437747843895a4e",
+      "asset": "jiubao-1.0.0-buildroot-inputs.tar.gz"
+    },
+    {
+      "path": "buildroot/dl/libpcap/libpcap-1.10.4.tar.gz",
+      "group": "buildroot-dl",
+      "bytes": 952153,
+      "sha256": "ed19a0383fad72e3ad435fd239d7cd80d64916b87269550159d20e47160ebe5f",
+      "asset": "jiubao-1.0.0-buildroot-inputs.tar.gz"
+    },
+    {
+      "path": "buildroot/dl/libtelnet/libtelnet-0.23.tar.gz",
+      "group": "buildroot-dl",
+      "bytes": 589940,
+      "sha256": "d2f01a9dc0cc01777844b6d27f0f836dad9a4b9a32a31c7bbde0762480262f25",
+      "asset": "jiubao-1.0.0-buildroot-inputs.tar.gz"
+    },
+    {
+      "path": "buildroot/dl/libtool/libtool-2.4.6.tar.xz",
+      "group": "buildroot-dl",
+      "bytes": 973080,
+      "sha256": "7c87a8c2c8c0fc9cd5019e402bed4292462d00a718a7cd5f11218153bf28b26f",
+      "asset": "jiubao-1.0.0-buildroot-inputs.tar.gz"
+    },
+    {
+      "path": "buildroot/dl/libzlib/zlib-1.3.1.tar.xz",
+      "group": "buildroot-dl",
+      "bytes": 1305740,
+      "sha256": "38ef96b8dfe510d42707d9c781877914792541133e1870841463bfa73f883e32",
+      "asset": "jiubao-1.0.0-buildroot-inputs.tar.gz"
+    },
+    {
+      "path": "buildroot/dl/links/links-2.29.tar.bz2",
+      "group": "buildroot-dl",
+      "bytes": 6521024,
+      "sha256": "22aa96c0b38e1a6f8f7ed9d7a4167a47fc37246097759ef6059ecf8f9ead7998",
+      "asset": "jiubao-1.0.0-buildroot-inputs.tar.gz"
+    },
+    {
+      "path": "buildroot/dl/linux/linux-6.8.12.tar.xz",
+      "group": "buildroot-dl",
+      "bytes": 142594556,
+      "sha256": "19b31956d229b5b9ca5671fa1c74320179682a3d8d00fc86794114b21da86039",
+      "asset": "jiubao-1.0.0-buildroot-inputs.tar.gz"
+    },
+    {
+      "path": "buildroot/dl/lua/lua-5.4.6.tar.gz",
+      "group": "buildroot-dl",
+      "bytes": 363329,
+      "sha256": "7d5ea1b9cb6aa0b59ca3dde1c6adcb57ef83a1ba8e5432c0ecd06bf439b3ad88",
+      "asset": "jiubao-1.0.0-buildroot-inputs.tar.gz"
+    },
+    {
+      "path": "buildroot/dl/luarocks/luarocks-3.11.1.tar.gz",
+      "group": "buildroot-dl",
+      "bytes": 277760,
+      "sha256": "c3fb3d960dffb2b2fe9de7e3cb004dc4d0b34bb3d342578af84f84325c669102",
+      "asset": "jiubao-1.0.0-buildroot-inputs.tar.gz"
+    },
+    {
+      "path": "buildroot/dl/luasocket/luasocket-3.1.0-1.src.rock",
+      "group": "buildroot-dl",
+      "bytes": 398081,
+      "sha256": "f4a207f50a3f99ad65def8e29c54ac9aac668b216476f7fae3fae92413398ed2",
+      "asset": "jiubao-1.0.0-buildroot-inputs.tar.gz"
+    },
+    {
+      "path": "buildroot/dl/lzip/lzip-1.23.tar.gz",
+      "group": "buildroot-dl",
+      "bytes": 121817,
+      "sha256": "4792c047ddf15ef29d55ba8e68a1a21e0cb7692d87ecdf7204419864582f280d",
+      "asset": "jiubao-1.0.0-buildroot-inputs.tar.gz"
+    },
+    {
+      "path": "buildroot/dl/m4/m4-1.4.19.tar.xz",
+      "group": "buildroot-dl",
+      "bytes": 1654908,
+      "sha256": "63aede5c6d33b6d9b13511cd0be2cac046f2e70fd0a07aa9573a04a82783af96",
+      "asset": "jiubao-1.0.0-buildroot-inputs.tar.gz"
+    },
+    {
+      "path": "buildroot/dl/meson/meson-1.3.1.tar.gz",
+      "group": "buildroot-dl",
+      "bytes": 2222386,
+      "sha256": "6020568bdede1643d4fb41e28215be38eff5d52da28ac7d125457c59e0032ad7",
+      "asset": "jiubao-1.0.0-buildroot-inputs.tar.gz"
+    },
+    {
+      "path": "buildroot/dl/ninja/ninja-1.11.1.g95dee.kitware.jobserver-1.tar.gz",
+      "group": "buildroot-dl",
+      "bytes": 238418,
+      "sha256": "7ba84551f5b315b4270dc7c51adef5dff83a2154a3665a6c9744245c122dd0db",
+      "asset": "jiubao-1.0.0-buildroot-inputs.tar.gz"
+    },
+    {
+      "path": "buildroot/dl/ntp/ntp-4.2.8p18.tar.gz",
+      "group": "buildroot-dl",
+      "bytes": 7210799,
+      "sha256": "cf84c5f3fb1a295284942624d823fffa634144e096cfc4f9969ac98ef5f468e5",
+      "asset": "jiubao-1.0.0-buildroot-inputs.tar.gz"
+    },
+    {
+      "path": "buildroot/dl/patchelf/patchelf-0.13.tar.bz2",
+      "group": "buildroot-dl",
+      "bytes": 172499,
+      "sha256": "4c7ed4bcfc1a114d6286e4a0d3c1a90db147a4c3adda1814ee0eee0f9ee917ed",
+      "asset": "jiubao-1.0.0-buildroot-inputs.tar.gz"
+    },
+    {
+      "path": "buildroot/dl/pkgconf/pkgconf-1.6.3.tar.xz",
+      "group": "buildroot-dl",
+      "bytes": 291216,
+      "sha256": "61f0b31b0d5ea0e862b454a80c170f57bad47879c0c42bd8de89200ff62ea210",
+      "asset": "jiubao-1.0.0-buildroot-inputs.tar.gz"
+    },
+    {
+      "path": "buildroot/dl/python-flit-core/flit_core-3.9.0.tar.gz",
+      "group": "buildroot-dl",
+      "bytes": 41917,
+      "sha256": "72ad266176c4a3fcfab5f2930d76896059851240570ce9a98733b658cb786eba",
+      "asset": "jiubao-1.0.0-buildroot-inputs.tar.gz"
+    },
+    {
+      "path": "buildroot/dl/python-installer/installer-0.7.0.tar.gz",
+      "group": "buildroot-dl",
+      "bytes": 474349,
+      "sha256": "a26d3e3116289bb08216e0d0f7d925fcef0b0194eedfa0c944bcaaa106c4b631",
+      "asset": "jiubao-1.0.0-buildroot-inputs.tar.gz"
+    },
+    {
+      "path": "buildroot/dl/python-packaging/packaging-24.0.tar.gz",
+      "group": "buildroot-dl",
+      "bytes": 147882,
+      "sha256": "eb82c5e3e56209074766e6885bb04b8c38a0c015d0a30036ebe7ece34c9989e9",
+      "asset": "jiubao-1.0.0-buildroot-inputs.tar.gz"
+    },
+    {
+      "path": "buildroot/dl/python-pypa-build/build-1.0.3.tar.gz",
+      "group": "buildroot-dl",
+      "bytes": 40797,
+      "sha256": "538aab1b64f9828977f84bc63ae570b060a8ed1be419e7870b8b4fc5e6ea553b",
+      "asset": "jiubao-1.0.0-buildroot-inputs.tar.gz"
+    },
+    {
+      "path": "buildroot/dl/python-pyproject-hooks/pyproject_hooks-1.0.0.tar.gz",
+      "group": "buildroot-dl",
+      "bytes": 16901,
+      "sha256": "f271b298b97f5955d53fb12b72c1fb1948c22c1a6b70b315c54cedaca0264ef5",
+      "asset": "jiubao-1.0.0-buildroot-inputs.tar.gz"
+    },
+    {
+      "path": "buildroot/dl/python-setuptools/setuptools-69.2.0.tar.gz",
+      "group": "buildroot-dl",
+      "bytes": 2222950,
+      "sha256": "0ff4183f8f42cd8fa3acea16c45205521a4ef28f73c6391d8a25e92893134f2e",
+      "asset": "jiubao-1.0.0-buildroot-inputs.tar.gz"
+    },
+    {
+      "path": "buildroot/dl/python-wheel/wheel-0.40.0.tar.gz",
+      "group": "buildroot-dl",
+      "bytes": 96226,
+      "sha256": "cd1196f3faee2b31968d626e1731c94f99cbdb67cf5a46e4f5656cbee7738873",
+      "asset": "jiubao-1.0.0-buildroot-inputs.tar.gz"
+    },
+    {
+      "path": "buildroot/dl/python3/Python-3.11.8.tar.xz",
+      "group": "buildroot-dl",
+      "bytes": 20041256,
+      "sha256": "9e06008c8901924395bc1da303eac567a729ae012baa182ab39269f650383bb3",
+      "asset": "jiubao-1.0.0-buildroot-inputs.tar.gz"
+    },
+    {
+      "path": "buildroot/dl/socat/socat-1.8.0.0.tar.bz2",
+      "group": "buildroot-dl",
+      "bytes": 564066,
+      "sha256": "e1de683dd22ee0e3a6c6bbff269abe18ab0c9d7eb650204f125155b9005faca7",
+      "asset": "jiubao-1.0.0-buildroot-inputs.tar.gz"
+    },
+    {
+      "path": "buildroot/dl/tcpdump/tcpdump-4.99.4.tar.gz",
+      "group": "buildroot-dl",
+      "bytes": 1903612,
+      "sha256": "0232231bb2f29d6bf2426e70a08a7e0c63a0d59a9b44863b7f5e2357a6e49fea",
+      "asset": "jiubao-1.0.0-buildroot-inputs.tar.gz"
+    },
+    {
+      "path": "buildroot/dl/tcping/tcping-2.1.0.tar.gz",
+      "group": "buildroot-dl",
+      "bytes": 6532,
+      "sha256": "b8aa427420fe00173b5a2c0013d78e52b010350f5438bf5903c1942cba7c39c9",
+      "asset": "jiubao-1.0.0-buildroot-inputs.tar.gz"
+    },
+    {
+      "path": "buildroot/dl/tinyssh/tinyssh-20240101.tar.gz",
+      "group": "buildroot-dl",
+      "bytes": 249848,
+      "sha256": "d2cd49d0e5e8bdb808d86f07f946a0cfbf2dc9a449a4b8243a82be267d852b62",
+      "asset": "jiubao-1.0.0-buildroot-inputs.tar.gz"
+    },
+    {
+      "path": "buildroot/dl/toolchain-external-bootlin/x86-i686--uclibc--bleeding-edge-2024.02-1.tar.bz2",
+      "group": "buildroot-dl",
+      "bytes": 159681682,
+      "sha256": "510ca03d4d8952bdc91ebc5ac3c9ab5019f519d174071e88f566ae9746098d29",
+      "asset": "jiubao-1.0.0-buildroot-inputs.tar.gz"
+    },
+    {
+      "path": "buildroot/dl/util-linux/util-linux-2.39.3.tar.xz",
+      "group": "buildroot-dl",
+      "bytes": 8526168,
+      "sha256": "7b6605e48d1a49f43cc4b4cfc59f313d0dd5402fa40b96810bd572e167dfed0f",
+      "asset": "jiubao-1.0.0-buildroot-inputs.tar.gz"
+    },
+    {
+      "path": "buildroot/source/buildroot-2024.05.2.tar.gz",
+      "group": "buildroot-source",
+      "bytes": 7473829,
+      "sha256": "f1eb7db083c5bfce0a9da7418edb6624b2145935449f1499402318f101f1cf63",
+      "asset": "jiubao-1.0.0-buildroot-inputs.tar.gz"
+    }
+  ]
+}

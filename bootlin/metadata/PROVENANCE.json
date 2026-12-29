@@ -1,0 +1,31 @@
+{
+  "schema": "jiubao-linux-source-provenance-v2",
+  "bootlin": {
+    "toolchain": "x86-i686--uclibc--bleeding-edge-2024.02-1",
+    "officialBase": "https://toolchains.bootlin.com/downloads/releases",
+    "binarySha256Official": "510ca03d4d8952bdc91ebc5ac3c9ab5019f519d174071e88f566ae9746098d29",
+    "binarySha256ActualBuildrootDownload": "510ca03d4d8952bdc91ebc5ac3c9ab5019f519d174071e88f566ae9746098d29",
+    "binaryMatchesOfficial": true,
+    "embeddedSummarySha256": "b0ff6ed19a6b75ce72bd380d66f93bd933438707ce2b29066c2883da2332e722",
+    "officialServedSummarySha256": "b0ff6ed19a6b75ce72bd380d66f93bd933438707ce2b29066c2883da2332e722",
+    "summaryCopiesIdentical": true,
+    "componentArchiveCount": 22,
+    "componentArchiveBytes": 335538574,
+    "recipeRepository": "https://github.com/bootlin/buildroot-toolchains.git",
+    "recipeTag": "toolchains.bootlin.com-2024.02.1",
+    "recipeCommit": "e2962af957ec814d01dc6bd7ff8daa68510bdb37",
+    "recipeArchiveSha256": "091186c518e3bb54229746951889ea46ad6f8c5710502b261c844fca96e85e71",
+    "siteSnapshotDate": "2026-12-29",
+    "siteSnapshotNote": "Supplementary public files currently served by the official source endpoint; not claimed to be a frozen build-time patch set. The tagged recipe archive is the historical recipe.",
+    "recipeArchiveAsset": "jiubao-1.0.0-bootlin-sources.tar.gz"
+  },
+  "buildroot": {
+    "version": "2024.05.2",
+    "sourceArchive": "buildroot/source/buildroot-2024.05.2.tar.gz",
+    "sourceArchiveSha256": "f1eb7db083c5bfce0a9da7418edb6624b2145935449f1499402318f101f1cf63",
+    "dlArchiveCount": 49,
+    "dlArchiveBytes": 390930387,
+    "sourceArchiveAsset": "jiubao-1.0.0-buildroot-inputs.tar.gz"
+  },
+  "distribution": "Upstream archives are provided outside Git as two v1.0.0 Release assets; Git tracks configs, licenses, provenance, and checksums."
+}

@@ -1,0 +1,89 @@
+diff --git a/rootfs-overlay/etc/fstab b/rootfs-overlay/etc/fstab
+new file mode 100777
+index 0000000..3b374fe
+--- /dev/null
++++ b/rootfs-overlay/etc/fstab
+@@ -0,0 +1,9 @@
++# <file system>	<mount pt>	<type>	<options>	<dump>	<pass>
++/dev/root	/		ext2	rw,noauto	0	1
++proc		/proc		proc	defaults	0	0
++#devpts		/dev/pts	devpts	defaults,gid=5,mode=620,ptmxmode=0666	0	0
++#tmpfs		/dev/shm	tmpfs	mode=0777	0	0
++tmpfs		/tmp		tmpfs	mode=1777	0	0
++tmpfs		/run		tmpfs	mode=0755,nosuid,nodev	0	0
++sysfs		/sys		sysfs	defaults	0	0
++host9p		/mnt		9p	defaults	0	0
+\ No newline at end of file
+diff --git a/rootfs-overlay/etc/inittab b/rootfs-overlay/etc/inittab
+new file mode 100777
+index 0000000..68c8dff
+--- /dev/null
++++ b/rootfs-overlay/etc/inittab
+@@ -0,0 +1,31 @@
++# This is run first except when booting in single-user mode.
++#
++#::sysinit:/etc/boot.sh
++
++# /bin/sh invocations on selected ttys
++#
++# Start an "respawn" shell on the console (whatever that may be)
++::respawn:-/bin/sh
++# Start an "askfirst" shell on /dev/tty2-4
++tty2::askfirst:-/bin/sh
++tty3::askfirst:-/bin/sh
++tty4::askfirst:-/bin/sh
++
++# /sbin/getty invocations for selected ttys
++#
++#tty4::respawn:/sbin/getty 38400 tty5
++#tty5::respawn:/sbin/getty 38400 tty6
++
++# Example of how to put a getty on a serial line (for a terminal)
++#
++ttyS0::respawn:-/bin/sh
++#::respawn:/sbin/getty -L ttyS0 9600 vt100
++#::respawn:/sbin/getty -L ttyS1 9600 vt100
++#
++# Example how to put a getty on a modem line.
++#::respawn:/sbin/getty 57600 ttyS2
++
++# Stuff to do before rebooting
++::ctrlaltdel:/sbin/reboot -f
++#::ctrlaltdel:/sbin/swapoff
++
+diff --git a/rootfs-overlay/etc/passwd b/rootfs-overlay/etc/passwd
+new file mode 100777
+index 0000000..d8281d2
+--- /dev/null
++++ b/rootfs-overlay/etc/passwd
+@@ -0,0 +1,9 @@
++root:x:0:0:root:/root:/bin/sh
++daemon:x:1:1:daemon:/usr/sbin:/bin/false
++bin:x:2:2:bin:/bin:/bin/false
++sys:x:3:3:sys:/dev:/bin/false
++sync:x:4:100:sync:/bin:/bin/sync
++mail:x:8:8:mail:/var/spool/mail:/bin/false
++www-data:x:33:33:www-data:/var/www:/bin/false
++operator:x:37:37:Operator:/var:/bin/false
++nobody:x:65534:65534:nobody:/home:/bin/false
+diff --git a/rootfs-overlay/etc/profile b/rootfs-overlay/etc/profile
+new file mode 100777
+index 0000000..ca4a674
+--- /dev/null
++++ b/rootfs-overlay/etc/profile
+@@ -0,0 +1,15 @@
++#!/bin/sh
++
++#udhcpc
++mount -a
++
++echo 0 > /proc/sys/kernel/printk
++
++PS1='\W% '
++HOME='/root'
++
++echo
++echo "Enable networking using 'udhcpc'"
++echo "Files send via emulator appear in /mnt/"
++
++cd ~
