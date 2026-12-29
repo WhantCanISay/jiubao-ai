@@ -63,6 +63,7 @@ import { ST, MANIFEST_FILE, REV_FILE, REV_KIND, LARGE_ENTITY_BYTES, isMachineLoc
 import { manifestUrls, resolvedManifestUrl, hashOne, storesFingerprint, idsFromEntityIndex, buildManifest, publishedEntityCountNow, rememberPublishedEntityCount, publishedIndexForCheck, pushShrinkVerdict, entityUploadBytes, packEntitiesFromPack, manifestHasMoreThanLocal, fetchRemoteTombstones, pushTombstones, INDEX_ROOT_FILE, manifestShardDigests, shardEntityCache, shardFileName, readShardRoot, pushManifestSharded, shardCachePersist, shardCacheLoad, fetchManifestSharded } from './wire.js';
 import { measureLibraryBytes, autoSyncMemoryVerdict, noteAutoSyncPaused, backupServerPath, deleteRemoteFile, FILE_KEY_SEP, fileEntityKey, entityJson, rememberEntityPathFix, unionRemoteEntityEntries, KIND_OF_META, entitiesFromMetaAndDirty, localEntityIndex, entityIdentity, entityKeyOf, entityDiff, entityNeedsUpload, countEntitiesByKind, markLocalSyncLayout, manifestEntityList } from './auto.js';
 import { uploadEntityFile, fetchEntityBody, runLimited, entityJsonForUpload, entityJsonFromStoreAsync, dropStalePlaceholderFlags, applyPackToStores, reconcileAccount } from './apply.js';
+import { accountScopedName } from '../src/account-scope.js';
 
 export async function fetchManifest() {
     // 分片清单优先；没有（老用户还没升上来）就按旧路径读那份单文件。
@@ -341,11 +342,15 @@ export async function countLocalRecords() {
     // ⚠️ 不能用 objectStore.count()：实测在同一个页面里，它给 conversations 数出 211
     // （真值 269）、给 files 数出 **1**（真值 510）。而按游标遍历数出来的数和外部探针一致。
     // 所以这里老老实实走 openKeyCursor 数一遍。启动时跑一次，780 条量级，几十毫秒。
+    let scopedDbName = '';
+    try { scopedDbName = await accountScopedName('ofai-workspaces'); } catch { return 0; }
     const walk = (store) => new Promise((res) => {
         let db = null;
         const done = (v) => { try { if (db) db.close(); } catch { /* 忽略 */ } res(v); };
         try {
-            const q = indexedDB.open('ofai-workspaces');
+            // 必须和 persist/core.js 打开同一个「当前账号」主库；固定旧库名会把别的账号
+            // 遗留的条数当成当前人的全量目录，直接影响同步差集判断。
+            const q = indexedDB.open(scopedDbName);
             q.onsuccess = () => {
                 db = q.result;
                 let n = 0;

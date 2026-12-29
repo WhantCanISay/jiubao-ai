@@ -8,10 +8,11 @@ export const DEFAULT_WS_POLICY = {
     pageAccess: false,
     otherExtensions: false,
     aiCanEditPolicy: false,
+    allowNativeScripts: false,
     allowGlobals: [],
 };
 
-const POLICY_COMMENT = '以下权限仅适用于当前工作区，切换工作区后会读取该工作区的设置。strictSandbox=true 时，render/run_script 在隔离 iframe 中运行（无 same-origin）；设为 false 时不启用严格沙盒，脚本可访问父页面、修改酒保 UI 和酒馆 DOM。pageAccess 控制 run_script 能否访问 getContext/document。otherExtensions 控制 inspect_env/inspect_ui/extensions/ 是否公开其他扩展的信息。aiCanEditPolicy 控制 AI 是否可编辑本文件，默认 false：此时 AI 仅能读取，只有用户可在设置面板中开启编辑权限。allowGlobals 为可选项，可填页面全局变量名，供脚本通过 globals.<名字> 访问；仅在严格沙盒关闭时有效，默认不开放，无需填写。脚本不读写密钥值；专用工具仅获取密钥名称，值由用户填写。默认采用最小权限：strictSandbox 为 true，pageAccess、otherExtensions 和 aiCanEditPolicy 均关闭，allowGlobals 不开放。用户可在本文件或设置中按需调整。';
+const POLICY_COMMENT = '以下权限仅适用于当前工作区，切换工作区后会读取该工作区的设置。strictSandbox 和 pageAccess 控制 JavaScript 的隔离/页面上下文以及 render：严格沙盒开启时不能访问父页面；只有用户主动放开后才可访问页面。otherExtensions 控制 inspect_env/inspect_ui/extensions/ 是否公开其他扩展的信息。aiCanEditPolicy 控制 AI 是否可编辑本文件，默认 false：此时 AI 仅能读取，不能通过声明式文件工具或运行时写回修改本文件。allowNativeScripts 控制 AI 能否通过 run_script 调用 Python、bash 和 Linux 虚拟机，默认 false；这些运行时不是页面 iframe，开启后可在浏览器内计算并读写当前工作区普通文件，联网能力也随运行时开放。allowGlobals 为可选项，可填页面全局变量名，供脚本通过 globals.<名字> 访问；仅在严格沙盒关闭时有效，默认不开放，无需填写。脚本不读写密钥值；专用工具仅获取密钥名称，值由用户填写。默认采用最小权限：strictSandbox 为 true，pageAccess、otherExtensions、aiCanEditPolicy 和 allowNativeScripts 均关闭，allowGlobals 不开放。用户可在本文件或设置中按需调整。';
 
 let cachedWsId = '';
 let cachedPolicy = clonePolicy(DEFAULT_WS_POLICY);
@@ -26,6 +27,7 @@ function clonePolicy(src) {
         pageAccess: a.pageAccess == null ? DEFAULT_WS_POLICY.pageAccess : !!a.pageAccess,
         otherExtensions: a.otherExtensions == null ? DEFAULT_WS_POLICY.otherExtensions : !!a.otherExtensions,
         aiCanEditPolicy: a.aiCanEditPolicy == null ? DEFAULT_WS_POLICY.aiCanEditPolicy : !!a.aiCanEditPolicy,
+        allowNativeScripts: a.allowNativeScripts == null ? DEFAULT_WS_POLICY.allowNativeScripts : !!a.allowNativeScripts,
         allowGlobals: allow,
     };
 }
@@ -46,6 +48,7 @@ export function formatWsPolicyFile(policy) {
         pageAccess: p.pageAccess,
         otherExtensions: p.otherExtensions,
         aiCanEditPolicy: p.aiCanEditPolicy,
+        allowNativeScripts: p.allowNativeScripts,
         allowGlobals: p.allowGlobals,
     }, null, 2);
 }
@@ -91,6 +94,15 @@ export function canAiEditPolicy() {
     return cachedPolicy.aiCanEditPolicy === true;
 }
 
+/**
+ * AI 能否通过 run_script 调用 Python / bash / Linux 虚拟机。
+ * 这是每工作区的显式许可，默认关闭；只放行 JavaScript 隔离沙盒不需要它。
+ * 它不是同源 iframe 沙盒：运行时可计算并读写已挂载的工作区，因此必须由用户开启。
+ */
+export function canUseNativeScripts() {
+    return cachedPolicy.allowNativeScripts === true;
+}
+
 export function allowedGlobals() {
     return Array.isArray(cachedPolicy.allowGlobals) ? cachedPolicy.allowGlobals.slice() : [];
 }
@@ -104,7 +116,9 @@ export function describeWsPolicy() {
         pageAccess: p.pageAccess,
         otherExtensions: p.otherExtensions,
         aiCanEditPolicy: p.aiCanEditPolicy,
+        allowNativeScripts: p.allowNativeScripts,
         allowGlobals: p.allowGlobals,
+        nativeScripts: p.allowNativeScripts ? 'enabled' : 'disabled',
         runScript: (p.strictSandbox || p.pageAccess === false)
             ? 'isolated-iframe'
             : 'page-context',

@@ -20,6 +20,7 @@
 
 import { readWorkspaceFile, writeWorkspaceFile, deleteWorkspaceFile, getWorkspace, createWorkspaceDir, deleteWorkspaceDir, normalizeWsPath, normalizeDirPath, ancestorDirs, isTombstoned, fileEntityKey, listWorkspaceFiles } from './persist.js';
 import { guessMime } from './util.js';
+import { WS_POLICY_PATH, canAiEditPolicy } from './ws-policy.js';
 
 // 整个挂载树最多搬多少字节（工作区默认上限 50MB，这里留一点余量）。
 export const MOUNT_MAX_BYTES = 64 * 1024 * 1024;
@@ -254,10 +255,21 @@ export async function mountCommit(mirror, wsId, change) {
     if (!ws || !mirror || !change) return out;
     const broken = (msg) => { mirror.broken = true; out.notes.push(msg); };
     const byDeep = (a, b) => b.length - a.length;
+    // 原生运行时与工作区是双向镜像。即使 AI 已获准运行 Python/bash/Linux，
+    // 在 aiCanEditPolicy=false 时也不能借自动写回改权限文件。直接拒绝落盘，
+    // 留工作区原值，并让该运行时下次整份重挂（它的内存镜像已经脏了）。
+    const protectPolicy = !canAiEditPolicy();
+    const isPolicyFile = (path) => String(path || '').toLowerCase() === WS_POLICY_PATH.toLowerCase();
+    const protectsPolicyDir = (dir) => WS_POLICY_PATH.toLowerCase().startsWith(String(dir || '').toLowerCase() + '/');
+    const rejectPolicyWrite = () => {
+        mirror.broken = true;
+        out.notes.push('权限文件 ws/.ofai/settings.json 受保护，脚本对它的改动或删除未写回。只有用户可以在设置中修改权限。');
+    };
 
     for (const raw of (change.deleted || [])) {
         const q = safeMountPath(raw);
         if (!q) { broken('同步删除：路径不对：' + String(raw)); continue; }
+        if (protectPolicy && isPolicyFile(q)) { rejectPolicyWrite(); continue; }
         try {
             await deleteWorkspaceFile(ws, q);
             mirror.files.delete(q);
@@ -268,6 +280,7 @@ export async function mountCommit(mirror, wsId, change) {
     for (const raw of ((change.delDirs || []).slice().sort(byDeep))) {
         const q = normalizeDirPath(raw);
         if (!q) continue;
+        if (protectPolicy && protectsPolicyDir(q)) { rejectPolicyWrite(); continue; }
         try { await deleteWorkspaceDir(ws, q); }
         catch (e) { out.notes.push('删工作区目录 ' + q + ' 失败：' + errText(e)); }
         mirror.dirs.delete(q);
@@ -287,6 +300,7 @@ export async function mountCommit(mirror, wsId, change) {
     for (const f of (change.changed || [])) {
         const q = safeMountPath(f && f.path);
         if (!q) { broken('同步文件：路径不对：' + String(f && f.path)); continue; }
+        if (protectPolicy && isPolicyFile(q)) { rejectPolicyWrite(); continue; }
         let buf;
         try {
             buf = (f.buf instanceof Uint8Array) ? f.buf : new Uint8Array(f.buf || new ArrayBuffer(0));

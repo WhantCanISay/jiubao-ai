@@ -67,6 +67,8 @@ export const DEFAULT_SETTINGS = {
         strictSandbox: true,
         pageAccess: false,
         otherExtensions: false,
+        aiCanEditPolicy: false,
+        allowNativeScripts: false,
         allowGlobals: [],
     },
     // ── 上下文瘦身（**默认关**，要用户在设置里自己开）────────────────────

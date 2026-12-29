@@ -5,7 +5,7 @@ import { getDeepSeekKey } from './deepseek-key.js';
 import { dsFetch, dsSearch, formatSearchForModel } from './deepseek-app.js';
 import { citeWsPath, loadWsPolicy, writeWorkspaceFile } from './persist.js';
 import { clip, stripSecrets, uid, SECRET_KEY_RE, redactSecretText } from './util.js';
-import { canPageAccess, getWsPolicy, isStrictSandbox } from './ws-policy.js';
+import { canPageAccess, canUseNativeScripts, currentWsPolicyId, getWsPolicy, isStrictSandbox } from './ws-policy.js';
 import { addLog } from '../ui/log.js';
 import { requestUserAnswers } from '../ui/ask.js';
 import { fetchInspectorDetail, fetchInspectorItems, inspectorGetText, inspectorListText, probeInspector } from './inspector.js';
@@ -678,9 +678,24 @@ export async function runScript(args, { signal } = {}) {
     const input = args.input || '';
     const cacheId = args.cache_id || args.cacheId || '';
 
+    // 权限是所有语言的入口闸，必须在加载运行时、挂载工作区或执行任何代码之前读取。
+    // Python/bash/Linux 能读写真实工作区文件，不是同源 iframe；默认不向 AI 开放。
+    try { await loadWsPolicy(); } catch { /* 下方用缓存时还要求它属于当前工作区 */ }
+    const policy = getWsPolicy();
+    const nativeAllowed = canUseNativeScripts()
+        && (!OFAI.currentWorkspaceId || currentWsPolicyId() === OFAI.currentWorkspaceId);
+    const nativeDisabled = (lang) => JSON.stringify({
+        ok: false,
+        blocked: true,
+        code: 'NATIVE_SCRIPTS_DISABLED',
+        language: lang,
+        error: '当前工作区没有允许 AI 调用 Python、bash 或 Linux。请在酒保设置的工作区权限中由用户开启「允许 AI 调用 Python / bash / Linux」；AI 不能自行修改权限文件。',
+    }, null, 2);
+
     // linux：浏览器里的 Linux 虚拟机（v86），跑真的 Linux 用户态和 i686 ELF 二进制。
     const vmLang = vmLanguageOf(language);
     if (vmLang) {
+        if (!nativeAllowed) return nativeDisabled(language);
         const timeoutMs = scriptTimeoutMs(args, { timeout_ms: 30000 });
         let r;
         try {
@@ -696,6 +711,7 @@ export async function runScript(args, { signal } = {}) {
     // 不用本机装东西，也不占酒馆服务器权限 —— 手机、平板、云酒馆上都一样能用。
     const wasmLang = wasmLanguageOf(language);
     if (wasmLang) {
+        if (!nativeAllowed) return nativeDisabled(language);
         const timeoutMs = scriptTimeoutMs(args, null);
         let r;
         try {
@@ -723,8 +739,6 @@ export async function runScript(args, { signal } = {}) {
         }
     }
 
-    try { await loadWsPolicy(); } catch { /* 用缓存策略 */ }
-    const policy = getWsPolicy();
     const kind = runtime.kind || 'iframe-js';
     if (kind === 'iframe-js' || kind === 'iframe-js-bootstrap') {
         const src = kind === 'iframe-js-bootstrap'

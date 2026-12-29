@@ -6,6 +6,7 @@ import { pullEntityIfStale } from './sync.js';
 import { recordTombstones } from '../src/persist.js';
 import { applyPackToStores } from './apply.js';
 import { addLog } from '../ui/log.js';
+import { accountScopedName } from '../src/account-scope.js';
 // 源文件里自己导出的名字（循环导入，只在函数体里取）
 import { hashOne } from './wire.js';
 
@@ -449,18 +450,26 @@ export async function pushManifestSharded(manifest) {
  */
 export const SHARD_CACHE_DB = 'ofai-shard-cache';
 
-export function openShardCacheDb() {
-    if (ST.shardCacheDb) return Promise.resolve(ST.shardCacheDb);
-    return new Promise((resolve, reject) => {
-        if (!globalThis.indexedDB) { reject(new Error('no-idb')); return; }
-        const req = indexedDB.open(SHARD_CACHE_DB, 1);
-        req.onupgradeneeded = () => {
-            const db = req.result;
-            if (!db.objectStoreNames.contains('shards')) db.createObjectStore('shards', { keyPath: 'path' });
-        };
-        req.onsuccess = () => { ST.shardCacheDb = req.result; resolve(ST.shardCacheDb); };
-        req.onerror = () => reject(req.error || new Error('open-failed'));
-    });
+export async function openShardCacheDb() {
+    if (ST.shardCacheDb) return ST.shardCacheDb;
+    if (!ST._shardCacheOpening) {
+        ST._shardCacheOpening = (async () => {
+            // 索引缓存含工作区/会话标题、键名和分片摘要，也属于账号资料。
+            // 用与主库相同的认证账号分区，不能把上一位登录者的索引交给下一位。
+            const dbName = await accountScopedName(SHARD_CACHE_DB);
+            return await new Promise((resolve, reject) => {
+                if (!globalThis.indexedDB) { reject(new Error('no-idb')); return; }
+                const req = indexedDB.open(dbName, 1);
+                req.onupgradeneeded = () => {
+                    const db = req.result;
+                    if (!db.objectStoreNames.contains('shards')) db.createObjectStore('shards', { keyPath: 'path' });
+                };
+                req.onsuccess = () => { ST.shardCacheDb = req.result; resolve(ST.shardCacheDb); };
+                req.onerror = () => reject(req.error || new Error('open-failed'));
+            });
+        })().finally(() => { ST._shardCacheOpening = null; });
+    }
+    return ST._shardCacheOpening;
 }
 
 export async function shardCachePersist(path, digest, list) {
@@ -582,4 +591,3 @@ export async function fetchManifestSharded(opts = {}) {
     ST.shardRootEtag = etag;
     return merged;
 }
-

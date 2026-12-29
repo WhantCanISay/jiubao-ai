@@ -34,6 +34,7 @@ import { makeUploadError } from './retry.js';
 import { noteSyncInProgress } from './retry.js';
 import { uploadWithBackoff } from './retry.js';
 import { getCtx, OFAI, isUserBusy } from '../src/state.js';
+import { accountLocalKey } from '../src/account-scope.js';
 import { onBgHide } from '../src/bg-keepalive.js';
 import { perfStart } from '../src/perf.js';
 import { addLog } from '../ui/log.js';
@@ -351,7 +352,7 @@ export function roamingPausedForThisPage() { return ROAMING_PAUSED_THIS_PAGE ===
  */
 export function deviceSyncEnabledRaw() {
     try {
-        const v = localStorage.getItem(DEVICE_SYNC_KEY);
+        const v = localStorage.getItem(accountLocalKey(DEVICE_SYNC_KEY));
         if (v === '1') return true;
         if (v === '0') return false;
     } catch { /* 读不到 localStorage 就按默认关闭 */ }
@@ -375,7 +376,7 @@ export function writeDeviceSyncEnabled(on) {
         return true;
     }
     try {
-        localStorage.setItem(DEVICE_SYNC_KEY, on ? '1' : '0');
+        localStorage.setItem(accountLocalKey(DEVICE_SYNC_KEY), on ? '1' : '0');
         return true;
     } catch {
         return false;
@@ -734,10 +735,10 @@ export function requestHeaders() {
 
 export function getClientId() {
     try {
-        let id = localStorage.getItem(CLIENT_KEY);
+        let id = localStorage.getItem(accountLocalKey(CLIENT_KEY));
         if (!id) {
             id = 'c_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
-            localStorage.setItem(CLIENT_KEY, id);
+            localStorage.setItem(accountLocalKey(CLIENT_KEY), id);
         }
         return id;
     } catch {

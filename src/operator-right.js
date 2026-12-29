@@ -10,6 +10,7 @@
  * owner 每次取得都带唯一 tokenId（同页多次任务不会把旧持有人误认成自己）。
  */
 import { getCtx, OFAI } from './state.js';
+import { accountLocalKey } from './account-scope.js';
 import { accountSyncEnabled } from '../sync/base.js';
 
 export const OP_MAGIC = 'OFAI-OPERATOR-RIGHT';
@@ -64,16 +65,16 @@ function withTimeout(p, ms, label) {
 }
 export function operatorIdentity() {
     let deviceId = '';
-    try { deviceId = String(localStorage.getItem('ofai_client_id') || ''); } catch { /* ignore */ }
+    try { deviceId = String(localStorage.getItem(accountLocalKey('ofai_client_id')) || ''); } catch { /* ignore */ }
     try { if (typeof location !== 'undefined' && location.origin) deviceId += '@' + location.origin; } catch { /* ignore */ }
     if (!deviceId) deviceId = 'dev_unknown';
     if (!operatorIdentity._cli) operatorIdentity._cli = 'cli_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
     let label = '';
-    try { label = String(localStorage.getItem('ofai_device_label') || ''); } catch { /* ignore */ }
+    try { label = String(localStorage.getItem(accountLocalKey('ofai_device_label')) || ''); } catch { /* ignore */ }
     if (!label) {
         // 稳定的小名：只给用户/AI 辨认用，不参与胜负判定，不冒充硬件序列号。
         label = '端-' + Math.random().toString(36).slice(2, 6).toUpperCase();
-        try { localStorage.setItem('ofai_device_label', label); } catch { /* ignore */ }
+        try { localStorage.setItem(accountLocalKey('ofai_device_label'), label); } catch { /* ignore */ }
     }
     return { deviceId, clientId: operatorIdentity._cli, label };
 }

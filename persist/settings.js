@@ -3,6 +3,7 @@
 // 从 persist.js 整段搬出来的（原样搬运，没有改逻辑）。可变状态统一在 core.js 的 ST 里。
 
 import { runForConv } from '../src/runs.js';
+import { accountLocalKey } from '../src/account-scope.js';
 import { CHAT_STATE_NS, DEFAULT_SETTINGS, MODULE_NAME, OFAI, ONBOARDING_REV, applySession, createEmptySession, getCtx, snapshotSession, toast, currentConversationTitle } from '../src/state.js';
 import { onBgHide } from '../src/bg-keepalive.js';
 import { gunzipBytesIfNeeded } from '../src/gzip.js';
@@ -1321,7 +1322,7 @@ export async function persistSessionFor(convId, view) {
             cur.updatedAt = Date.now();
             mem.conversations.set(cur.id, cur);
             try {
-                localStorage.setItem('ofai_mem_' + cur.id, JSON.stringify({
+                localStorage.setItem(accountLocalKey('ofai_mem_' + cur.id), JSON.stringify({
                     id: cur.id,
                     workspaceId: cur.workspaceId,
                     title: cur.title,
@@ -1742,7 +1743,7 @@ export async function materializeLocalDraft(id, view) {
         } else {
             stampSeq(next);
             mem.conversations.set(next.id, next);
-            try { localStorage.setItem('ofai_mem_' + next.id, JSON.stringify({ ...next, localDraft: false })); } catch { /* quota */ }
+            try { localStorage.setItem(accountLocalKey('ofai_mem_' + next.id), JSON.stringify({ ...next, localDraft: false })); } catch { /* quota */ }
         }
     } catch (e) {
         return { ok: false, error: (e && e.message) || String(e), localDraft: true };

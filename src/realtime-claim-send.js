@@ -28,6 +28,7 @@
  * 设置里可关（`claimLeaseV2`），关闭后行为回到"两边都能发"。
  */
 import { getCtx, OFAI, toast } from './state.js';
+import { accountLocalKey } from './account-scope.js';
 import { addLog } from '../ui/log.js';
 import { withTimeout as withTimeoutShared } from './util.js';
 import {
@@ -132,7 +133,7 @@ const sleepMs = (ms) => new Promise((r) => setTimeout(r, Math.max(0, Number(ms) 
 /** 身份：deviceId 尽量区分"这台机器 + 这个来源"，clientId 取"这个页面会话"。 */
 export function claimIdentity() {
     let deviceId = '';
-    try { deviceId = String(localStorage.getItem('ofai_client_id') || ''); } catch { /* 拿不到就空 */ }
+    try { deviceId = String(localStorage.getItem(accountLocalKey('ofai_client_id')) || ''); } catch { /* 拿不到就空 */ }
     // 把访问来源（origin）拼进去。为什么需要：**一台设备开两个标签（甚至两个地址）当两台客户端用**时，
     // 它们共用 localStorage，光看 client_id 会被当成同一台设备 —— 于是抢答判据认为"是我自己"
     // （同一 deviceId 的不同 clientId 走字典序），而实际是"两个客户端"。

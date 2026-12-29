@@ -10,6 +10,7 @@ import { getCapabilities, extensionSettingsBag } from '../src/env.js';
 import { normalizeRecommendedAgents } from '../src/recommended-agents.js';
 import { cloneJson, guessMime, isProbablyTextMime, uid } from '../src/util.js';
 import { WS_POLICY_PATH, applyWsPolicyObject, resetWsPolicyToTemplate, formatWsPolicyFile, templateWsPolicy } from '../src/ws-policy.js';
+import { accountLocalKey, accountScopedName } from '../src/account-scope.js';
 import { addLog, setStatus } from '../ui/log.js';
 import { degradeLegacyHeavyFields, formatVolume, guardSettingsBeforeSave, guardSettingsRegression, noteSettingsBaseline, noteSettingsVolume, settingsVolumeState, stripRecommendedAgentSnapshots } from '../src/settings-guard.js';
 
@@ -251,75 +252,80 @@ export function idbRequest(req, label) {
 
 export function openDb() {
     if (ST.dbPromise) return ST.dbPromise;
-    ST.dbPromise = new Promise((resolve, reject) => {
-        if (typeof indexedDB === 'undefined') {
-            reject(new Error('IndexedDB 不可用'));
-            return;
-        }
-        // ⚠️ open 有三种结局，老写法只认两种（success / error）。第三种是 **blocked**：
-        // 上一个页面（刷新前那个）的连接还没关，升级事务卡住，这个请求既不会成功也不会失败 ——
-        // 于是整个启动吊在这一个 await 上，界面永远停在「未选中工作区 · 0 条」。
-        // 所以：blocked 记一条日志，整体加时限；超时就当"这次打不开"，退回内存模式继续能用。
-        let settled = false;
-        const req = indexedDB.open(DB_NAME, DB_VERSION);
-        const giveUp = setTimeout(() => {
-            if (settled) return;
-            settled = true;
-            reject(new Error('打开本地数据库超时，可能被其他标签页占用'));
-        }, 8000);
-        req.onblocked = () => {
-            try { addLog('本地数据库被占用，等待打开', '最长等 8 秒，等不到就先用内存顶上'); } catch { /* 日志写不上不影响流程 */ }
-        };
-        req.onupgradeneeded = () => {
-            const db = req.result;
-            const tx = req.transaction;
-            // 老库升上来时这些 store 已经存在，索引必须建在**已有** store 上 —— 否则"升级"
-            // 这条路径在已有用户身上什么都不做（v1 建库的人永远拿不到新索引）。
-            const ensureIndex = (storeName, indexName, keyPath, opts) => {
-                if (!db.objectStoreNames.contains(storeName)) return;
-                const st = tx.objectStore(storeName);
-                if (!st.indexNames.contains(indexName)) st.createIndex(indexName, keyPath, opts || { unique: false });
+    ST.dbPromise = (async () => {
+        // 先确定登录身份，再打开按账号命名的库。旧版无账号后缀的共享库不会自动
+        // 归给任何一个先登录的人：否则无法证明旧缓存原本属于谁，反而会重演误归属。
+        const dbName = await accountScopedName(DB_NAME);
+        return await new Promise((resolve, reject) => {
+            if (typeof indexedDB === 'undefined') {
+                reject(new Error('IndexedDB 不可用'));
+                return;
+            }
+            // ⚠️ open 有三种结局，老写法只认两种（success / error）。第三种是 **blocked**：
+            // 上一个页面（刷新前那个）的连接还没关，升级事务卡住，这个请求既不会成功也不会失败 ——
+            // 于是整个启动吊在这一个 await 上，界面永远停在「未选中工作区 · 0 条」。
+            // 所以：blocked 记一条日志，整体加时限；超时就当"这次打不开"，退回内存模式继续能用。
+            let settled = false;
+            const req = indexedDB.open(dbName, DB_VERSION);
+            const giveUp = setTimeout(() => {
+                if (settled) return;
+                settled = true;
+                reject(new Error('打开本地数据库超时，可能被其他标签页占用'));
+            }, 8000);
+            req.onblocked = () => {
+                try { addLog('本地数据库被占用，等待打开', '最长等 8 秒，等不到就先用内存顶上'); } catch { /* 日志写不上不影响流程 */ }
             };
-            if (!db.objectStoreNames.contains('workspaces')) db.createObjectStore('workspaces', { keyPath: 'id' });
-            if (!db.objectStoreNames.contains('conversations')) {
-                const s = db.createObjectStore('conversations', { keyPath: 'id' });
-                s.createIndex('workspaceId', 'workspaceId', { unique: false });
-            }
-            if (!db.objectStoreNames.contains('files')) {
-                const s = db.createObjectStore('files', { keyPath: 'id' });
-                s.createIndex('workspaceId', 'workspaceId', { unique: false });
-                s.createIndex('wsPath', ['workspaceId', 'path'], { unique: true });
-            }
-            // ── v2 ────────────────────────────────────────────────────────────────
-            // ① updatedAt 索引：同步要"按改动时间拿键"。getAll() 必须把每条记录的正文解码
-            //    出来（真机库 174.8MB，单次实测 789ms）；索引游标只返回 (updatedAt, id)，
-            //    一个字节的正文都不碰。
-            ensureIndex('conversations', 'updatedAt', 'updatedAt');
-            ensureIndex('files', 'updatedAt', 'updatedAt');
-            // ② syncMeta：每条实体"上次算出的摘要 + 上次同步时的样子"。
-            //    相当于 git 的 index（stat cache）—— 用它启动时只对真正变过的条目重算
-            //    digest，而不是把整库读出来重算一遍。
-            if (!db.objectStoreNames.contains('syncMeta')) {
-                const m = db.createObjectStore('syncMeta', { keyPath: 'id' });
-                m.createIndex('kind', 'kind', { unique: false });
-            }
-        };
-        req.onsuccess = () => {
-            if (settled) { try { req.result.close(); } catch { /* 已经关了 */ } return; }
-            settled = true;
-            clearTimeout(giveUp);
-            const db = req.result;
-            // 别的标签页要升级库时主动让开：占着不放正是上面那个 blocked 的来源。
-            try { db.onversionchange = () => { try { db.close(); } catch { /* ignore */ } }; } catch { /* ignore */ }
-            resolve(db);
-        };
-        req.onerror = () => {
-            if (settled) return;
-            settled = true;
-            clearTimeout(giveUp);
-            reject(req.error || new Error('无法打开 IndexedDB'));
-        };
-    }).catch((e) => {
+            req.onupgradeneeded = () => {
+                const db = req.result;
+                const tx = req.transaction;
+                // 老库升上来时这些 store 已经存在，索引必须建在**已有** store 上 —— 否则"升级"
+                // 这条路径在已有用户身上什么都不做（v1 建库的人永远拿不到新索引）。
+                const ensureIndex = (storeName, indexName, keyPath, opts) => {
+                    if (!db.objectStoreNames.contains(storeName)) return;
+                    const st = tx.objectStore(storeName);
+                    if (!st.indexNames.contains(indexName)) st.createIndex(indexName, keyPath, opts || { unique: false });
+                };
+                if (!db.objectStoreNames.contains('workspaces')) db.createObjectStore('workspaces', { keyPath: 'id' });
+                if (!db.objectStoreNames.contains('conversations')) {
+                    const s = db.createObjectStore('conversations', { keyPath: 'id' });
+                    s.createIndex('workspaceId', 'workspaceId', { unique: false });
+                }
+                if (!db.objectStoreNames.contains('files')) {
+                    const s = db.createObjectStore('files', { keyPath: 'id' });
+                    s.createIndex('workspaceId', 'workspaceId', { unique: false });
+                    s.createIndex('wsPath', ['workspaceId', 'path'], { unique: true });
+                }
+                // ── v2 ────────────────────────────────────────────────────────────────
+                // ① updatedAt 索引：同步要"按改动时间拿键"。getAll() 必须把每条记录的正文解码
+                //    出来（真机库 174.8MB，单次实测 789ms）；索引游标只返回 (updatedAt, id)，
+                //    一个字节的正文都不碰。
+                ensureIndex('conversations', 'updatedAt', 'updatedAt');
+                ensureIndex('files', 'updatedAt', 'updatedAt');
+                // ② syncMeta：每条实体"上次算出的摘要 + 上次同步时的样子"。
+                //    相当于 git 的 index（stat cache）—— 用它启动时只对真正变过的条目重算
+                //    digest，而不是把整库读出来重算一遍。
+                if (!db.objectStoreNames.contains('syncMeta')) {
+                    const m = db.createObjectStore('syncMeta', { keyPath: 'id' });
+                    m.createIndex('kind', 'kind', { unique: false });
+                }
+            };
+            req.onsuccess = () => {
+                if (settled) { try { req.result.close(); } catch { /* 已经关了 */ } return; }
+                settled = true;
+                clearTimeout(giveUp);
+                const db = req.result;
+                // 别的标签页要升级库时主动让开：占着不放正是上面那个 blocked 的来源。
+                try { db.onversionchange = () => { try { db.close(); } catch { /* ignore */ } }; } catch { /* ignore */ }
+                resolve(db);
+            };
+            req.onerror = () => {
+                if (settled) return;
+                settled = true;
+                clearTimeout(giveUp);
+                reject(req.error || new Error('无法打开 IndexedDB'));
+            };
+        });
+    })().catch((e) => {
         ST.dbPromise = null;
         throw e;
     });
@@ -462,7 +468,7 @@ export function readJsonArea(key) {
     const a = localStorageArea();
     if (!a) return null;
     try {
-        const raw = a.getItem(key);
+        const raw = a.getItem(accountLocalKey(key));
         if (!raw) return null;
         return JSON.parse(raw);
     } catch { return null; }
@@ -471,7 +477,7 @@ export function readJsonArea(key) {
 export function writeJsonArea(key, value) {
     const a = localStorageArea();
     if (!a) return;
-    try { a.setItem(key, JSON.stringify(value)); } catch { /* 写不上就退化成"只在内存里" */ }
+    try { a.setItem(accountLocalKey(key), JSON.stringify(value)); } catch { /* 写不上就退化成"只在内存里" */ }
 }
 
 /** 身份键：墓碑与实体序号共用（`kind|id`；文件实体的 id 就是 `workspaceId\u0000path`）。 */
@@ -533,7 +539,8 @@ export function clearTombstoneLocalStorageForTest() {
     try {
         for (let i = 0; i < a.length; i++) {
             const k = a.key(i);
-            if (k && (k.indexOf('ofai_tombstone_') === 0 || k.indexOf('ofai_entity_seq_') === 0)) drop.push(k);
+            if (k && ((k.indexOf('ofai_tombstone_') === 0 || k.indexOf('ofai_entity_seq_') === 0)
+                || (k.indexOf(accountLocalKey('ofai_tombstone_')) === 0 || k.indexOf(accountLocalKey('ofai_entity_seq_')) === 0))) drop.push(k);
         }
         drop.forEach((k) => a.removeItem(k));
     } catch { /* 读不到就什么都不做 */ }
@@ -545,7 +552,7 @@ export function resetTombstoneStateForTest() {
     ST._tombstones = new Map();
     ST._tombNextSeq = 1;
     const a = localStorageArea();
-    if (a) { try { a.removeItem(TOMBSTONE_STORE_KEY); a.removeItem(ENTITY_SEQ_KEY); } catch { /* ignore */ } }
+    if (a) { try { a.removeItem(accountLocalKey(TOMBSTONE_STORE_KEY)); a.removeItem(accountLocalKey(ENTITY_SEQ_KEY)); } catch { /* ignore */ } }
 }
 
 /** 本机序号计数器现在的值（下一次会分配到的号）。测试台/诊断用。 */
@@ -1472,7 +1479,7 @@ export const BODY_CHECK_MAX_ENTRIES = 4000;
  */
 export function syncProbablyEnabled() {
     try {
-        const v = localStorage.getItem('ofai_sync_enabled_v1');
+        const v = localStorage.getItem(accountLocalKey('ofai_sync_enabled_v1'));
         if (v === '1') return true;
         if (v === '0') return false;
     } catch { /* 读不到就按老字段判 */ }

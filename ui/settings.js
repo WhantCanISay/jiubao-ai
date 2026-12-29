@@ -2011,6 +2011,7 @@ async function showSettingsInner(opts = {}) {
     };
     addWsToggle('严格沙盒', '开启后脚本隔离运行，不能访问页面。', 'strictSandbox');
     addWsToggle('页面访问', '允许脚本读取页面内容，只在需要时开启。', 'pageAccess');
+    addWsToggle('允许 AI 调用 Python / bash / Linux', '默认关闭。关闭时 AI 只能运行隔离的 JavaScript；开启后允许 Python、bash 和 Linux 虚拟机在浏览器内运行并读写当前工作区的普通文件。这些运行时不是页面沙盒，联网能力也随它开放。', 'allowNativeScripts');
     addWsToggle('查看其他扩展', '允许 AI 查看已安装的其他扩展。', 'otherExtensions');
     addWsToggle('允许 AI 修改权限文件', '允许 AI 修改本工作区的权限设置。', 'aiCanEditPolicy');
     // 这一块是"抄 id"的参考信息，不是开关：放在开关下面，用户先看能改什么，再去看 id。
