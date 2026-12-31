@@ -164,11 +164,7 @@ export async function applyUndoRedoEntry(entry, direction) {
             if (isUndo) {
                 let insertAt = entry.insertAt;
                 for (const e2 of entry.entries) {
-                    await createChatMessages([{
-                        role: e2.role || 'assistant',
-                        name: e2.name || '',
-                        message: e2.oldContent || '',
-                    }], { insert_before: insertAt });
+                    await createChatMessages([restoreMessageDescriptor(e2)], { insert_before: insertAt });
                     insertAt++;
                 }
             } else {
@@ -268,17 +264,25 @@ export async function applyUndoRedoEntry(entry, direction) {
 
     if (entry.action === 'delete') {
         if (isUndo) {
-            await createChatMessages([{
-                role: entry.role || 'assistant',
-                name: entry.name || '',
-                message: entry.oldContent || '',
-            }], { insert_before: entry.floorId });
+            await createChatMessages([restoreMessageDescriptor(entry)], { insert_before: entry.floorId });
         } else if (getChatMessages(entry.floorId).length) {
             await deleteChatMessages([entry.floorId]);
         }
         return { ok: true };
     }
     return { ok: false, error: '未知撤回类型' };
+}
+
+function restoreMessageDescriptor(entry) {
+    // 新撤销条目带删除时拍的完整原始消息；旧条目没有快照，沿用旧的最小字段重建。
+    if (entry && entry.rawMessage && typeof entry.rawMessage === 'object' && !Array.isArray(entry.rawMessage)) {
+        return { rawMessage: entry.rawMessage };
+    }
+    return {
+        role: entry?.role || 'assistant',
+        name: entry?.name || '',
+        message: entry?.oldContent || '',
+    };
 }
 
 export async function redoEntry(entry) {

@@ -10,6 +10,7 @@ import { addLog } from '../ui/log.js';
 import { pushUndo } from './undo.js';
 import { getFloorLiveBuffer } from './sink.js';
 import { 工具工作区 } from './runs.js';
+import { snapshotBinaryFile } from './file-snapshot.js';
 
 const CHAR_FIELDS = ['description', 'personality', 'scenario', 'first_mes', 'mes_example', 'creator_notes', 'system_prompt', 'post_history_instructions'];
 
@@ -1326,6 +1327,11 @@ export async function surfacesWrite(parsed, path, pack, args, execOpts = {}) {
         }
         const beforeRec = await readWorkspaceFile(wsId, parsed.filePath);
         const before = beforeRec && typeof beforeRec.text === 'string' ? beforeRec.text : '';
+        // 撤销不能只记 rec.text：二进制文件的 text 不是字符串，旧记录把 before 记成 ''
+        // 后，撤销会写回一个零字节文件还提示成功。这里在真正删除/覆盖之前保存原始字节。
+        const beforeBinary = beforeRec ? await snapshotBinaryFile(beforeRec) : null;
+        const beforeKind = beforeBinary ? 'binary' : 'text';
+        const beforeExists = !!beforeRec;
         if (pack.delete === true) {
             const { deleteWorkspaceFile } = await import('./persist.js');
             // deleteWorkspaceFile 在"这条记录根本不存在"时走的是 return false（不抛错）。
@@ -1336,12 +1342,20 @@ export async function surfacesWrite(parsed, path, pack, args, execOpts = {}) {
                 throw new Error('工作区没有这个文件，没有删除：' + path
                     + '（先 library_ls 看这个目录下到底有什么）。');
             }
-            pushUndo({ action: 'library_write', kind: 'ws_file', path, wsId, filePath: parsed.filePath, before, after: '', expectedAfter: '', deleted: true });
+            pushUndo({
+                action: 'library_write', kind: 'ws_file', path, wsId, filePath: parsed.filePath,
+                before, after: '', expectedAfter: '', deleted: true,
+                beforeExists, beforeKind, ...(beforeBinary ? { beforeBinary } : {}),
+            });
             return '已删除 ' + path;
         }
         const after = pack.content != null ? String(pack.content) : '';
         await writeWorkspaceFile(wsId, parsed.filePath, after, pack.mime);
-        pushUndo({ action: 'library_write', kind: 'ws_file', path, wsId, filePath: parsed.filePath, before, after, expectedAfter: after });
+        pushUndo({
+            action: 'library_write', kind: 'ws_file', path, wsId, filePath: parsed.filePath,
+            before, after, expectedAfter: after,
+            beforeExists, beforeKind, ...(beforeBinary ? { beforeBinary } : {}),
+        });
         try {
             const { refreshFileList } = await import('../ui/files.js');
             refreshFileList();
