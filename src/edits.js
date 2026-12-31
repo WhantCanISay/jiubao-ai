@@ -4,6 +4,9 @@ import {
     parseFloorValue,
     parseFloorsParam,
     setChatMessages,
+    captureChatBinding,
+    chatBindingProblem,
+    cloneChatMessage,
 } from './chat-ops.js';
 import { libraryRead, libraryWrite, parseLibraryPath } from './library.js';
 import { pendingWriteHint, shouldAutoApplyTarget } from './apply-policy.js';
@@ -15,6 +18,7 @@ import { tryRepairJson } from '../ui/dom.js';
 import { addLog } from '../ui/log.js';
 import { pushUndo } from './undo.js';
 import { clip, looksIncompleteText } from './util.js';
+import { stoppedToolError } from './net.js';
 
 const WRITE_MAX_CHARS = 8000;
 
@@ -49,6 +53,17 @@ export function shouldAutoApply(floor) {
 
 function flagTrue(v) {
     return v === true || v === 1 || v === 'true' || v === '1' || v === 'yes';
+}
+
+function requestedFloors(start, end) {
+    const out = [];
+    for (let f = start; f <= end; f++) out.push(f);
+    return out;
+}
+
+function throwIfStopped(execOpts) {
+    const signal = execOpts?.abortSignal || OFAI.currentAbort?.signal;
+    if (signal?.aborted) throw stoppedToolError();
 }
 
 function rejectIncomplete(name, attrs, reason) {
@@ -258,7 +273,7 @@ function parseLineNumber(value, lineCount) {
     return n;
 }
 
-function pendingResult(name, attrs, oldContent, newContent, resultText, wsId) {
+function pendingResult(name, attrs, oldContent, newContent, resultText, wsId, bindingFloors) {
     const target = attrs?.target || (attrs?.floor != null ? 'chats/@current/' + attrs.floor : '');
     return {
         name,
@@ -270,6 +285,9 @@ function pendingResult(name, attrs, oldContent, newContent, resultText, wsId) {
         newFullContent: newContent,
         pending: true,
         result: pendingWriteHint(target) + (resultText ? '\n' + resultText : ''),
+        ...(Array.isArray(bindingFloors) && bindingFloors.length
+            ? { chatBinding: captureChatBinding(bindingFloors) }
+            : {}),
     };
 }
 
@@ -277,7 +295,7 @@ async function persistFloor({ floor, oldContent, newContent, action, name, attrs
     const target = 'chats/@current/' + floor;
     const auto = force || shouldAutoApplyTarget(target);
     if (!auto) {
-        return pendingResult(name, attrs, oldContent, newContent, resultText);
+        return pendingResult(name, attrs, oldContent, newContent, resultText, undefined, [floor]);
     }
     const msg = (msgs && msgs[0]) || getChatMessages(floor)[0];
     pushUndo({
@@ -423,6 +441,12 @@ export async function applyPendingEdit(action) {
     } catch {
         return false;
     }
+    // 聊天内的待确认编辑绑定到发起时的具体聊天与目标消息。切到别的角色/聊天文件后，
+    // 哪怕楼号、正文都相同也不能重放；缺绑定（旧版本挂起项）同样不能拿楼号去猜。
+    if (isFloorTarget(action, attrs)) {
+        const bindingProblem = chatBindingProblem(action.chatBinding);
+        if (bindingProblem) throw new Error(bindingProblem);
+    }
     // 这条记录的 attrs 里有没有"重放这次操作"需要的东西？
     // 没有的话（典型：attrs 里只剩 target/floor 的历史遗留挂起项）绝不能拿过期快照去覆盖现场。
     const whyNoReplay = replayArgsGap(name, attrs);
@@ -463,6 +487,7 @@ function replayArgsGap(name, attrs) {
             if (Array.isArray(attrs.edits) && attrs.edits.length) return '';
             return has('old_string') || has('find') ? '' : '缺 old_string / edits';
         case 'insert':
+        case 'ofai_append':
             // insert 只要有 content；定位参数缺了会被 insertText 自己拒绝（at 默认 end 也算合法）
             return has('content') || has('after_string') || has('line') || has('at') ? '' : '缺 content 和定位参数';
         case 'write':
@@ -495,8 +520,11 @@ function replayToolName(type) {
     switch (String(type || '')) {
         case 'str_replace': return 'str_replace';
         case 'insert_text': return 'insert';
+        case 'insert': return 'insert';
         case 'write': return 'write';
+        case 'append': return 'ofai_append';
         case 'delete_floor': return 'delete_floor';
+        case 'delete': return 'ofai_delete';
         case 'edit': return 'edit_floor';
         case 'edit_lines': return 'edit_lines';
         case 'replace': return 'ofai_replace';
@@ -517,6 +545,11 @@ export async function applyCommittedText(action) {
     const floor = attrs.floor != null && String(attrs.floor).trim() !== '' ? parseFloorValue(attrs.floor) : NaN;
     const target = String(attrs.target || attrs.path || '').trim() || (!Number.isNaN(floor) ? 'chats/@current/' + floor : '');
     if (!target) throw new Error('缺少 target / floor');
+    // 全文提交（end_text_edit 等）也属于待确认的聊天编辑，不能凭同号楼层写进另一场聊天。
+    if (action.pending && isFloorTarget(action, attrs)) {
+        const bindingProblem = chatBindingProblem(action.chatBinding);
+        if (bindingProblem) throw new Error(bindingProblem);
+    }
     const pack = pendingPackOf(action);
     if (attrs.attrsOnly || (action.type === 'library_write' && pack && pack.content == null && action.newFullContent == null && !action.content)) {
         const msg = await libraryWrite(target, pack || {}, attrs, { workspaceId: 重放工作区 });
@@ -839,6 +872,8 @@ async function deleteFloor(args, invokedName = 'delete_floor', execOpts = {}) {
             olds.join('\n\n'),
             '',
             '删除 #' + start + (start !== end ? '-' + end : ''),
+            undefined,
+            requestedFloors(start, end),
         );
     }
     // requested = 这次要求删的楼号（入参区间），已有的 = undoEntries 里那些楼。
@@ -855,6 +890,7 @@ async function deleteFloor(args, invokedName = 'delete_floor', execOpts = {}) {
                 action: 'delete',
                 role: msgs[0].role,
                 name: msgs[0].name,
+                rawMessage: cloneChatMessage(msgs[0].raw),
             });
         }
     }
@@ -931,9 +967,12 @@ async function replaceAcrossFloors(args, funcContent, execOpts, { regex } = {}) 
             '',
             replaceStr,
             (regex ? '正则替换 ' : '替换 ') + floors.length + ' 层',
+            undefined,
+            floors,
         );
     }
     for (const floor of floors) {
+        throwIfStopped(execOpts);
         const live = getFloorLiveBuffer(floor);
         const msgs = getChatMessages(floor);
         if (live.mode === 'missing' && !msgs.length) continue;
@@ -1098,6 +1137,8 @@ async function editLines(args, funcContent, execOpts) {
 }
 
 export async function executeEditTool(name, args = {}, funcContent, execOpts = {}) {
+    // 停止信号落在 await 与下一项写入之间时，不能因为 edit 分支本身不查 signal 就继续落地。
+    throwIfStopped(execOpts);
     switch (name) {
         case 'str_replace':
             return strReplace(args, funcContent, execOpts, 'str_replace');
