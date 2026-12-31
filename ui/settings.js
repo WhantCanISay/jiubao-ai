@@ -2597,9 +2597,10 @@ async function showSettingsInner(opts = {}) {
     // 会话管理器底栏和「工作区与协作」页都不再各摆一遍，避免误点与重复入口。
     const exBtn = flatBtn(document.createElement('button'), '导出全部数据');
     exBtn.className = 'ofai-header-btn';
-    exBtn.onclick = () => {
+    exBtn.onclick = async () => {
         try {
-            exportSessionBlob();
+            // 导出包含读正文、编码附件等异步步骤；等整份包真正构建并交付下载后才提示成功。
+            await exportSessionBlob();
             toast('success', '已导出 .ofai 文件');
         } catch (e) {
             failToast('导出失败。', e);
@@ -2609,7 +2610,11 @@ async function showSettingsInner(opts = {}) {
     imBtn.className = 'ofai-header-btn';
     imBtn.onclick = async () => {
         try {
-            if (await importFromUserFile()) {
+            const imported = await importFromUserFile();
+            if (imported && imported.preservedFiles && imported.preservedFiles.length) {
+                toast('warning', '已导入，但保留了本机 ' + imported.preservedFiles.length
+                    + ' 个同名文件，旧备份里的同名版本未覆盖本机；详情见日志。');
+            } else if (imported) {
                 toast('success', '已导入，重新打开设置即可看到新数据');
             }
         } catch (e) {
