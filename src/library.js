@@ -12,6 +12,7 @@ import { getFloorLiveBuffer } from './sink.js';
 import { settleWorldInfoWrite, tavernPost, readGlobalWorldSelection, readChatWorldNames, readCharAuxWorlds, replaceCharAuxWorlds } from './channels.js';
 import { presetIoAvailable, presetCurrentName as presetCurrentNameIo, presetNames as presetNamesIo, presetReadBody, presetWriteBody } from './preset-io.js';
 import { collectNoteSources, formatNoteSources } from './note-sources.js';
+import { blobFromFileSnapshot, verifyFileSnapshot } from './file-snapshot.js';
 
 const COMPLETION = 'openai';
 const SAMPLING_KEYS = [
@@ -1872,11 +1873,47 @@ export async function restoreLibrarySnapshot(entry, direction) {
     }
     if (entry.kind === 'ws_file') {
         const { writeWorkspaceFile, deleteWorkspaceFile } = await import('./persist.js');
-        if (direction === 'undo' && entry.deleted) {
-            await writeWorkspaceFile(entry.wsId, entry.filePath, entry.before);
+        if (direction === 'undo') {
+            if (entry.beforeKind === 'binary' && !entry.beforeBinary) {
+                throw new Error('这条撤销记录的原始二进制快照缺失，无法恢复文件；未写入替代内容。');
+            }
+            if (entry.beforeBinary) {
+                // 删除二进制，或把文本写进了原来的二进制文件：撤回时必须还原原始字节，而不是 before=''。
+                const blob = await blobFromFileSnapshot(entry.beforeBinary);
+                const written = await writeWorkspaceFile(entry.wsId, entry.filePath, blob, entry.beforeBinary.mime);
+                await verifyFileSnapshot(written?.blob, entry.beforeBinary);
+                return;
+            }
+            if (entry.beforeKind === 'binary') {
+                throw new Error('这条撤销记录的原始二进制快照缺失，无法恢复文件；未写入替代内容。');
+            }
+            if (entry.deleted) {
+                if (entry.beforeKind !== 'text' && entry.before === '') {
+                    // 旧版本没有记录字节类型。before='' 可能是空文本，也可能是二进制被误记成空串；
+                    // 后者已经无法找回，不能写一个零字节文件再报「已撤销」。
+                    throw new Error('这条旧撤销记录没有保存被删文件的原始字节，无法恢复；未写入零字节文件。');
+                }
+                await writeWorkspaceFile(entry.wsId, entry.filePath, entry.before);
+                return;
+            }
+            if (entry.beforeExists === false) {
+                await deleteWorkspaceFile(entry.wsId, entry.filePath);
+                return;
+            }
+            if (entry.beforeExists === true || entry.beforeKind === 'text') {
+                await writeWorkspaceFile(entry.wsId, entry.filePath, entry.before);
+                return;
+            }
+            // 旧条目的兼容分支：原本用于「新建的文件」；现有文件覆盖由上面的显式元数据区分。
+            if (entry.before === '' && entry.after) {
+                await deleteWorkspaceFile(entry.wsId, entry.filePath);
+                return;
+            }
+            await writeWorkspaceFile(entry.wsId, entry.filePath, snap);
             return;
         }
-        if (direction === 'undo' && entry.before === '' && entry.after) {
+        if (entry.deleted) {
+            // 重做删除 = 再次删掉，不是把 after:'' 写回成一个空文件。
             await deleteWorkspaceFile(entry.wsId, entry.filePath);
             return;
         }
