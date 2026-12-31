@@ -116,7 +116,21 @@ export function getChatMessages(spec) {
     return out;
 }
 
-function buildStMessage({ role, name, message }) {
+/** 深拷贝一条酒馆原始楼消息。删除前的快照和写回时各拷一次，撤销栈里的对象不能与现场共用引用。 */
+export function cloneChatMessage(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('要恢复的原始楼消息不是对象。');
+    try {
+        return typeof structuredClone === 'function' ? structuredClone(raw) : JSON.parse(JSON.stringify(raw));
+    } catch {
+        return JSON.parse(JSON.stringify(raw));
+    }
+}
+
+function buildStMessage(descriptor) {
+    const { role, name, message, rawMessage } = descriptor || {};
+    // rawMessage 只供撤销恢复使用：保留原消息的全部分支、附加信息、时间与隐藏属性。
+    // 新消息不带这个字段，仍按酒馆默认结构创建。
+    if (rawMessage != null) return cloneChatMessage(rawMessage);
     const ctx = getCtx();
     const isUser = role === 'user';
     return {
@@ -127,6 +141,99 @@ function buildStMessage({ role, name, message }) {
         mes: String(message ?? ''),
         extra: {},
     };
+}
+
+function bindingId(value) {
+    return value == null || value === '' ? '' : String(value);
+}
+
+// 待确认项会随聊天动作存档，不能把整段正文再复制进去占空间。
+// 这里存两路 32 位混合指纹和原文长度；它用于发现本地消息变化，不是密码学签名。
+function bindingTextFingerprint(text) {
+    const s = String(text ?? '');
+    let h1 = 0x811c9dc5;
+    let h2 = 0x9e3779b9;
+    for (let i = 0; i < s.length; i++) {
+        const c = s.charCodeAt(i);
+        h1 = Math.imul(h1 ^ c, 0x01000193);
+        h2 = Math.imul(h2 ^ c, 0x85ebca6b);
+        h2 ^= h2 >>> 13;
+    }
+    return s.length + ':' + (h1 >>> 0).toString(16).padStart(8, '0') + ':' + (h2 >>> 0).toString(16).padStart(8, '0');
+}
+
+function bindingMessageFingerprint(raw) {
+    let serialized;
+    try {
+        serialized = JSON.stringify(raw);
+    } catch {
+        serialized = String(raw?.mes ?? '');
+    }
+    return bindingTextFingerprint(serialized);
+}
+
+function bindingMessageAt(chat, floor) {
+    const raw = Array.isArray(chat) ? chat[floor] : null;
+    if (!raw || typeof raw !== 'object') return { floor, present: false };
+    return {
+        floor,
+        present: true,
+        role: raw.is_user ? 'user' : 'assistant',
+        name: String(raw.name ?? ''),
+        textFingerprint: bindingTextFingerprint(raw.mes),
+        messageFingerprint: bindingMessageFingerprint(raw),
+        send_date: raw.send_date ?? null,
+        swipe_id: raw.swipe_id ?? null,
+        is_system: !!raw.is_system,
+        is_hidden: !!raw.is_hidden,
+    };
+}
+
+/**
+ * 给待确认操作拍一张“属于哪个聊天、当时目标楼层是什么”的绑定。
+ * 纯对象，可随消息 actions 进入会话存档。楼号本身不是身份：角色 A 和 B 都有 #1。
+ */
+export function captureChatBinding(floors = []) {
+    const ctx = getCtx() || {};
+    let chatFile = '';
+    try { chatFile = typeof ctx.getCurrentChatId === 'function' ? String(ctx.getCurrentChatId() || '') : ''; } catch { chatFile = ''; }
+    if (!chatFile) chatFile = String(ctx.chatId || '');
+    const identity = {
+        chatFile,
+        characterId: bindingId(ctx.characterId ?? ctx.this_chid),
+        groupId: bindingId(ctx.groupId ?? ctx.selected_group),
+    };
+    const unique = [...new Set((Array.isArray(floors) ? floors : []).map(Number).filter(Number.isInteger).sort((a, b) => a - b))];
+    return {
+        version: 1,
+        identity,
+        messages: unique.map((floor) => bindingMessageAt(ctx.chat, floor)),
+    };
+}
+
+/** 空串表示仍可应用；否则返回面向用户的拒绝原因。 */
+export function chatBindingProblem(binding) {
+    if (!binding || typeof binding !== 'object' || binding.version !== 1
+        || !binding.identity || typeof binding.identity !== 'object' || !Array.isArray(binding.messages)) {
+        return '这条待确认操作缺少原聊天的绑定信息，无法确认它仍属于当前聊天；未执行。请丢弃这条待确认项并重新发起。';
+    }
+    const floors = binding.messages.map((m) => m?.floor).filter(Number.isInteger);
+    const now = captureChatBinding(floors);
+    const labels = { chatFile: '聊天文件', characterId: '角色', groupId: '群聊' };
+    const changedIdentity = Object.keys(labels).filter((k) => String(binding.identity[k] ?? '') !== String(now.identity[k] ?? ''));
+    if (changedIdentity.length) {
+        return '这条待确认操作属于发起时的聊天，但当前' + changedIdentity.map((k) => labels[k]).join('、')
+            + '已切换；为避免改到另一个聊天，本次未执行。请回到原聊天应用，或丢弃后重新发起。';
+    }
+    for (let i = 0; i < binding.messages.length; i++) {
+        const expected = JSON.stringify(binding.messages[i]);
+        const actual = JSON.stringify(now.messages[i]);
+        if (expected !== actual) {
+            const floor = binding.messages[i]?.floor;
+            return '待确认操作的目标楼层 #' + floor + ' 在等待期间已被修改或移动；为避免删错内容，本次未执行。请核对当前楼层后重新发起。';
+        }
+    }
+    return '';
 }
 
 /**
