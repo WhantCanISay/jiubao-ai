@@ -1,7 +1,6 @@
 import {
 
     createChatMessages,
-    deleteChatMessages,
     formatChatLines,
     getCharacterInfo,
     getChatMessages,
@@ -11,6 +10,7 @@ import {
     parseFloorValue,
     readCharacterChat,
     setChatMessages,
+    captureChatBinding,
 } from './chat-ops.js';
 import { formatLibraryReadForModel, getWorldbookListing, libraryGrep, libraryLs, libraryRead, libraryWrite, libraryWsOp, parseLibraryPath, previewInject } from './library.js';
 import { TOOL_SETS, contextTurnWindow } from './prompt.js';
@@ -146,13 +146,32 @@ async function runBatchCalls(args, execOpts) {
         throw new Error('batch 一次最多 ' + BATCH_MAX_CALLS + ' 项，这次给了 ' + list.length + ' 项。拆成多个批次调用。');
     }
     const stopOnError = args?.stop_on_error === true || args?.stopOnError === true;
+    const batchSignal = execOpts?.abortSignal || OFAI.currentAbort?.signal || undefined;
+    const isStopped = () => !!(batchSignal && batchSignal.aborted);
+    if (isStopped()) throw stoppedToolError();
     const { beginUndoGroup, endUndoGroup } = await import('./undo.js');
     const groupId = beginUndoGroup({ source: 'batch' });
     const items = [];
     let ok = 0;
     let failed = 0;
+    let skipped = 0;
+    let stopped = 0;
     try {
         for (let i = 0; i < list.length; i++) {
+            // batch 是一个已经启动的外层调用；里面每一项仍是独立工具调用。
+            // 上一项执行期间用户按了停止，剩余项必须在派发前截住，不能继续删/写。
+            if (isStopped()) {
+                skipped = list.length - i;
+                for (let k = i; k < list.length; k++) {
+                    const pendingItem = list[k] || {};
+                    items.push({
+                        第几项: k + 1,
+                        tool: String(pendingItem.tool || pendingItem.name || '').trim(),
+                        未执行: '已停止，未派发',
+                    });
+                }
+                break;
+            }
             const it = list[i] || {};
             const name = String(it.tool || it.name || '').trim();
             const callArgs = (it.args && typeof it.args === 'object') ? it.args : {};
@@ -177,6 +196,20 @@ async function runBatchCalls(args, execOpts) {
                 const note = (r && typeof r === 'object' && r.pending) ? '（这一项还在待用户确认，没真正落地）' : '';
                 items.push({ 第几项: i + 1, tool: name, 结果: batchClip(raw) + note });
             } catch (e) {
+                if (isStopped()) {
+                    items.push({ 第几项: i + 1, tool: name, 已停止: true, 错误: '已停止，未完成' });
+                    stopped += 1;
+                    skipped = list.length - i - 1;
+                    for (let k = i + 1; k < list.length; k++) {
+                        const pendingItem = list[k] || {};
+                        items.push({
+                            第几项: k + 1,
+                            tool: String(pendingItem.tool || pendingItem.name || '').trim(),
+                            未执行: '已停止，未派发',
+                        });
+                    }
+                    break;
+                }
                 failed += 1;
                 items.push({ 第几项: i + 1, tool: name, 错误: String((e && e.message) || e).slice(0, 400) });
                 if (stopOnError) break;
@@ -190,6 +223,8 @@ async function runBatchCalls(args, execOpts) {
         总数: list.length,
         成功: ok,
         失败: failed,
+        未执行: skipped,
+        已停止: stopped,
         撤销组: groupId,
         明细: items,
     };
@@ -205,6 +240,9 @@ const OP_MUTATING_TOOLS = new Set([
  * 页面外直接调用工具则临时申请，做完释放。拿不到就拒绝执行——宁可报错也不让两端同时写。
  */
 export async function executeFunctionCall(funcName, args, funcContent, execOpts = {}) {
+    // 统一入口先认停止：不先取操作权，更不进入某个不自行检查 signal 的工具实现。
+    const entrySignal = execOpts?.abortSignal || OFAI.currentAbort?.signal || undefined;
+    if (entrySignal?.aborted) throw stoppedToolError();
     // ── 统一 device 参数（所有工具都有；不填 = 当前操作端/本机）─────────────────────
     // 不能复用业务参数 target：有些编辑工具的 target 指文件路径/楼层，语义不同。
     // 显式填了别的端（或 all）就在这里改走受权的多端命令通道；目标端执行时带 __skipDeviceRoute，
@@ -258,6 +296,7 @@ async function executeFunctionCallInner(funcName, args, funcContent, execOpts = 
     // 接不上的那几步（网络抓取、搜索）会让整条链卡在一个不认 signal 的 await 上：
     // 界面 2.5 秒后强制回空闲，可工具其实还在等，卡片一直「进行中」。
     const 停止信号 = execOpts.abortSignal || OFAI.currentAbort?.signal || undefined;
+    if (停止信号?.aborted) throw stoppedToolError();
     args = (args && typeof args === 'object') ? { ...args } : {};
     delete args.force;
     delete args.forceApply;
@@ -963,6 +1002,8 @@ async function executeFunctionCallInner(funcName, args, funcContent, execOpts = 
             const ended = await endTextEdit({ persist });
             if (ended?.before != null && ended.after != null) {
                 if (!persist) {
+                    const pendingTarget = String(ended.target || '');
+                    const pendingFloor = /^chats\//i.test(pendingTarget) ? parseFloorValue(pendingTarget.split('/').pop()) : NaN;
                     editResult = {
                         name: 'end_text_edit',
                         attrs: { target: ended.target },
@@ -971,6 +1012,7 @@ async function executeFunctionCallInner(funcName, args, funcContent, execOpts = 
                         newFullContent: ended.after,
                         pending: true,
                         result: pendingWriteHint(ended.target),
+                        ...(!Number.isNaN(pendingFloor) ? { chatBinding: captureChatBinding([pendingFloor]) } : {}),
                     };
                     break;
                 }
@@ -1173,8 +1215,8 @@ export async function executeCodexActions(actions) {
                     break;
                 }
                 case 'delete_floor': {
-                    const r = await executeFunctionCall('delete_floor', a.attrs || {}, '', forceOpts);
-                    assertApplied(r, 'delete_floor');
+                    // 和编辑一样走绑定校验后的重放，不能直接 force 删除当前聊天的同号楼层。
+                    await replay(a, 'delete_floor');
                     results.push({ type: 'delete_floor', status: 'applied' });
                     break;
                 }
@@ -1187,6 +1229,11 @@ export async function executeCodexActions(actions) {
                     break;
                 case 'edit':
                 case 'edit_floor': {
+                    if (a.pending) {
+                        await replay(a, a.type);
+                        results.push({ type: a.type, status: 'applied' });
+                        break;
+                    }
                     if (a.attrs?.target && a.attrs.floor == null) {
                         await replay(a, 'edit');
                         results.push({ type: a.type, status: 'applied' });
@@ -1207,6 +1254,11 @@ export async function executeCodexActions(actions) {
                     break;
                 }
                 case 'append': {
+                    if (a.pending) {
+                        await replay(a, 'append');
+                        results.push({ type: 'append', status: 'applied' });
+                        break;
+                    }
                     const floor = parseFloorValue(a.attrs.floor);
                     if (Number.isNaN(floor)) throw new Error('无效楼层: ' + a.attrs.floor);
                     const msgs = getChatMessages(floor);
@@ -1250,27 +1302,9 @@ export async function executeCodexActions(actions) {
                     break;
                 }
                 case 'delete': {
-                    const floor = parseFloorValue(a.attrs.floor);
-                    if (Number.isNaN(floor)) throw new Error('无效楼层: ' + a.attrs.floor);
-                    const msgs = getChatMessages(floor);
-                    const oldMsg = msgs.length ? msgs[0].message : '';
-                    a.oldContent = oldMsg;
-                    a.newFullContent = '';
-                    pushAndCheck({
-                        floorId: floor,
-                        oldContent: oldMsg,
-                        action: 'delete',
-                        role: msgs.length ? msgs[0].role : 'assistant',
-                        name: msgs.length ? msgs[0].name : '',
-                    }, 'delete');
-                    const lastIdBeforeDelete = getLastMessageId();
-                    await deleteChatMessages([floor]);
-                    // 回读：楼层数没减少就说明这次删除没生效（deleteChatMessages 在"没删掉"时才抛错，
-                    // 但它也可能一声不响地什么都没做）。这一步保证 status 只说实际发生的事。
-                    if (getLastMessageId() >= lastIdBeforeDelete) {
-                        throw new Error('delete：回读显示楼层数未减少，记为未应用。');
-                    }
-                    results.push({ type: 'delete', floor, status: 'applied' });
+                    // ofai_delete 的待确认项。与 delete_floor 共用同一套聊天绑定与重放。
+                    await replay(a, 'delete');
+                    results.push({ type: 'delete', status: 'applied' });
                     break;
                 }
                 case 'replace':

@@ -52,6 +52,8 @@ export function actionsFromToolResults(results) {
             failed: !!fr.error && !fr.incomplete,
             pending: !!fr.pending,
             incomplete: !!fr.incomplete,
+            // 待确认的聊天操作要带着发起时的聊天/楼层绑定穿过消息存档，应用时才能核对。
+            ...(fr.chatBinding ? { chatBinding: fr.chatBinding } : {}),
         });
     });
     return actions;

@@ -2,7 +2,7 @@
 //
 // 从 persist.js 整段搬出来的（原样搬运，没有改逻辑）。可变状态统一在 core.js 的 ST 里。
 
-import { CHAT_STATE_NS, DEFAULT_SETTINGS, MODULE_NAME, OFAI, applySession, createEmptySession, getCtx, snapshotSession, toast, currentConversationTitle } from '../src/state.js';
+import { CHAT_STATE_NS, DEFAULT_SETTINGS, MODULE_NAME, OFAI, applySession, createEmptySession, getCtx, snapshotSession, currentConversationTitle } from '../src/state.js';
 import { onBgHide } from '../src/bg-keepalive.js';
 import { gunzipBytesIfNeeded } from '../src/gzip.js';
 import { getCapabilities, extensionSettingsBag } from '../src/env.js';
@@ -11,9 +11,10 @@ import { cloneJson, guessMime, isProbablyTextMime, uid } from '../src/util.js';
 import { WS_POLICY_PATH, applyWsPolicyObject, resetWsPolicyToTemplate, formatWsPolicyFile, templateWsPolicy } from '../src/ws-policy.js';
 import { addLog, setStatus } from '../ui/log.js';
 import { degradeLegacyHeavyFields, formatVolume, guardSettingsBeforeSave, guardSettingsRegression, noteSettingsBaseline, noteSettingsVolume, settingsVolumeState, stripRecommendedAgentSnapshots } from '../src/settings-guard.js';
+import { blobToBase64 } from '../src/base64.js';
 
 import { ST, OFAI_MAGIC, OFAI_VERSION, mem, openDb, withStore, storePut, replaceAllStores, readConversationRaw_ } from './core.js';
-import { loadSettings, loadScrollProgress, runConvScrollSaveHook, noteRecent, seedChromeFromLegacySessionOnce, saveSettings, persistPointer, persistSession, listWorkspaces, getWorkspace, createWorkspace, restoreWorkspace, listConversations, createConversation } from './settings.js';
+import { loadSettings, loadScrollProgress, runConvScrollSaveHook, noteRecent, seedChromeFromLegacySessionOnce, saveSettings, persistPointer, persistSession, listWorkspaces, getWorkspace, createWorkspace, restoreWorkspace, listConversations, getConversation, createConversation } from './settings.js';
 import { listWorkspaceFiles, readWorkspaceFile, writeWorkspaceFile, loadWsPolicy, runActive, switchWorkspace, switchConversation, migrateFromChatStateOnce, defaultWorkspaceDisabled } from './files.js';
 
 export async function bindWorkspaceFromSettings(opts) {
@@ -436,18 +437,42 @@ export function exportSessionBlob() {
 
 export async function exportWorkspaceBlob() {
     const ws = await getWorkspace(OFAI.currentWorkspaceId);
-    // 导出要全部正文，这里显式要（用户点一下才跑，不是列表/同步的常路）。
+    // 会话列表中的远端占位记录不带正文；导出必须逐条过 getConversation 的按需取回闸门。
+    // 取不回来就中止整份导出，不能用 createEmptySession 给用户一个看似成功的空对话。
     const convs = await listConversations(OFAI.currentWorkspaceId, { withBodies: true });
+    const fullConvs = [];
+    for (const c of convs) {
+        let full = null;
+        try {
+            full = await getConversation(c.id);
+        } catch (e) {
+            const why = String((e && e.message) || e || '未知错误').slice(0, 240);
+            throw new Error('导出中止：会话「' + String(c.title || c.id || '未命名') + '」的正文还没取回本机（' + why + '）。没有生成不完整的导出文件。');
+        }
+        if (!full || full.session == null || typeof full.session !== 'object') {
+            throw new Error('导出中止：会话「' + String(c.title || c.id || '未命名') + '」没有可用的正文记录。没有生成不完整的导出文件。');
+        }
+        fullConvs.push(full);
+    }
+    // 服务器索引只列已上传的文件。刚在本地写入、还没进索引的文件也必须导出，否则备份会漏件。
+    // 两份清单按路径取并集：远端独有项照旧导出（正文由 readWorkspaceFile 按需取回），
+    // 本地项覆盖同路径的索引元数据；两边都没有的路径不存在这里，不会被臆造。
+    const byPath = new Map();
+    for (const m of await listWorkspaceFiles(OFAI.currentWorkspaceId)) byPath.set(String(m.path || ''), m);
+    for (const m of await listWorkspaceFiles(OFAI.currentWorkspaceId, undefined, { localOnly: true })) {
+        byPath.set(String(m.path || ''), m);
+    }
+    byPath.delete('');
     const files = [];
-    for (const meta of await listWorkspaceFiles(OFAI.currentWorkspaceId)) {
+    for (const meta of [...byPath.values()].sort((a, b) => String(a.path).localeCompare(String(b.path)))) {
         const rec = await readWorkspaceFile(OFAI.currentWorkspaceId, meta.path);
-        if (!rec) continue;
+        if (!rec) {
+            throw new Error('导出中止：文件「' + String(meta.path || '') + '」读取不到正文，没有生成缺件的导出文件。');
+        }
         const item = { path: rec.path, mime: rec.mime, size: rec.size };
         if (typeof rec.text === 'string') item.text = rec.text;
-        else if (rec.blob) {
-            const buf = await rec.blob.arrayBuffer();
-            item.base64 = btoa(String.fromCharCode(...new Uint8Array(buf)));
-        }
+        else if (rec.blob && typeof rec.blob.arrayBuffer === 'function') item.base64 = await blobToBase64(rec.blob);
+        else throw new Error('导出中止：文件「' + String(rec.path || meta.path || '') + '」没有可读取的正文，没有生成缺件的导出文件。');
         files.push(item);
     }
     const pack = {
@@ -458,9 +483,9 @@ export async function exportWorkspaceBlob() {
         // 全指向一个不存在的工作区。老文件没有这个字段，导入侧按"没有 id"处理（新建）。
         // 格式版本号就是上面那个 `version`（2 = 没有 id，3 = 带 id）。
         workspace: { id: ws?.id || '', name: ws?.name || '工作区' },
-        conversations: convs.map((c) => ({
+        conversations: fullConvs.map((c) => ({
             title: c.title,
-            session: c.session || createEmptySession(),
+            session: c.session,
         })),
         files,
     };
@@ -517,20 +542,23 @@ export async function importOfaiObject(parsed, { merge } = {}) {
             ? await getWorkspace(OFAI.currentWorkspaceId)
             : null;
         let ws;
+        let importingIntoExisting = false;
         // 文件里有 id、但本机已经有这个 id ⇒ 不静默覆盖别人的数据：按合并处理（不新建工作区）。
         // `__ofaiImportNoId` 是测试台的反向控制（**生产代码永不设置**）：把它拨过去就退回
         // "完全不管 id、一律新建"的老行为 —— 用来证明下面那条"按 id 恢复"的断言真的在盯 id。
         if (mergeInto) {
             addLog('导入：按合并处理（调用方要求合并）', { workspace: mergeInto.id });
             ws = mergeInto;
+            importingIntoExisting = true;
         } else if (fileWsId && !globalThis.__ofaiImportNoId) {
             const existing = (await listWorkspaces()).find((w) => w && String(w.id) === fileWsId);
             if (existing) {
-                // 本机已经有这个 id：按合并导入到这个工作区。**不覆盖**它现有的会话与文件，
-                // 导入的那几条是**追加**进去的（与 ① 那条路同一个循环）。
+                // 本机已经有这个 id：按合并导入到这个工作区。会话另建 id 后追加；
+                // 文件逐路径检查，本机已有同名文件就保留本机版本，不原地覆盖。
                 addLog('导入：工作区 id 已存在，按合并处理（不新建、不覆盖原有数据）',
                     { workspace: fileWsId, name: existing.name });
                 ws = existing;
+                importingIntoExisting = true;
             } else {
                 addLog('导入：按文件里的工作区 id 恢复', { workspace: fileWsId, name });
                 ws = await restoreWorkspace(fileWsId, name);
@@ -546,6 +574,7 @@ export async function importOfaiObject(parsed, { merge } = {}) {
         }
         const convs = parsed.conversations || (parsed.payload ? [{ title: '导入的对话', session: parsed.payload }] : []);
         let lastConv = null;
+        let importedConversations = 0;
         for (const c of convs) {
             lastConv = await createConversation(ws.id, c.title || '导入的对话');
             lastConv.session = c.session || createEmptySession();
@@ -554,20 +583,45 @@ export async function importOfaiObject(parsed, { merge } = {}) {
             } else {
                 mem.conversations.set(lastConv.id, lastConv);
             }
+            importedConversations += 1;
         }
+        let importedFiles = 0;
+        const preservedFiles = [];
         for (const f of parsed.files || []) {
+            const fpath = String(f.path || '');
+            if (importingIntoExisting && fpath) {
+                // 即使索引是旧的也要查实际记录：刚写的本地新版可能还不在服务器清单里。
+                // 取正文失败会抛错并中止，不会把「不知道有没有」当成「不存在」后覆盖。
+                const existingFile = await readWorkspaceFile(ws.id, fpath);
+                if (existingFile) {
+                    preservedFiles.push(fpath);
+                    continue;
+                }
+            }
             if (f.text != null) await writeWorkspaceFile(ws.id, f.path, f.text, f.mime);
             else if (f.base64) {
                 const bin = Uint8Array.from(atob(f.base64), (ch) => ch.charCodeAt(0));
                 await writeWorkspaceFile(ws.id, f.path, new Blob([bin], { type: f.mime || guessMime(f.path) }), f.mime);
             }
+            importedFiles += 1;
+        }
+        if (preservedFiles.length) {
+            addLog('导入：保留本机同名文件，未覆盖（' + preservedFiles.length + ' 个）', {
+                workspace: ws.id,
+                files: preservedFiles,
+            });
         }
         // 判据用"这次是不是落在一个**已经存在**的工作区里"（convIdArg 只有这条路才有值），
         // 而不是原来的 `!merge`：③ 那条路是"id 撞了 ⇒ 合并"，它同样不该去 switchWorkspace
         // （那个 id 已经在当前工作区的位置上，切过去只会把用户眼前这份会话换掉）。
         if (!convIdArg) await switchWorkspace(ws.id, lastConv?.id);
         else if (lastConv) await switchConversation(lastConv.id);
-        return { workspace: ws };
+        return {
+            workspace: ws,
+            importedConversations,
+            importedFiles,
+            preservedFiles,
+        };
     }
     if (parsed.payload && typeof parsed.payload === 'object') {
         applySession(parsed.payload);
@@ -602,9 +656,8 @@ export async function importFromUserFile() {
     const text = await pickOfaiFile();
     if (!text) return false;
     const parsed = parseOfaiText(text);
-    await importOfaiObject(parsed);
-    toast('success', '已导入工作区');
-    return true;
+    // 把导入结果交给界面：有同名冲突时提示保留了本机版本，不能只弹一句无条件的成功。
+    return await importOfaiObject(parsed);
 }
 
 export async function copySessionToBranch() {
